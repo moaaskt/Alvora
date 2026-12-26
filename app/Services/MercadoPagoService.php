@@ -17,9 +17,9 @@ class MercadoPagoService
 
     public function __construct()
     {
-        $this->accessToken = config('services.mercadopago.access_token', '');
-        $this->publicKey = config('services.mercadopago.public_key', '');
-        $this->webhookSecret = config('services.mercadopago.webhook_secret', '');
+        $this->accessToken = (string) config('services.mercadopago.access_token', '');
+        $this->publicKey = (string) config('services.mercadopago.public_key', '');
+        $this->webhookSecret = (string) config('services.mercadopago.webhook_secret', '');
         $this->baseUrl = rtrim(config('services.mercadopago.base_url', 'https://api.mercadopago.com'), '/');
     }
 
@@ -73,9 +73,9 @@ class MercadoPagoService
                 'email' => $payer->email,
             ],
             'back_urls' => [
-                'success' => url('/instrutor/faturamento/sucesso'),
-                'pending' => url('/instrutor/faturamento/pendente'),
-                'failure' => url('/instrutor/faturamento/erro'),
+                'success' => url('/empresa/faturamento/sucesso'),
+                'pending' => url('/empresa/faturamento/pendente'),
+                'failure' => url('/empresa/faturamento/erro'),
             ],
             'auto_return' => 'approved',
             'external_reference' => "company_{$company->id}_plan_{$plan}",
@@ -114,7 +114,7 @@ class MercadoPagoService
             ],
             'payer_email' => $payer->email,
             'card_token_id' => $cardTokenId,
-            'back_url' => url('/instrutor/faturamento/sucesso'),
+            'back_url' => url('/empresa/faturamento/sucesso'),
             'status' => 'authorized',
             'external_reference' => "company_{$company->id}_plan_{$plan}",
         ];
@@ -178,8 +178,9 @@ class MercadoPagoService
     public function validateSignature(?string $xSignature, ?string $xRequestId, ?string $dataId): bool
     {
         if (empty($this->webhookSecret)) {
-            // Em ambiente local/testes sem secret configurado
-            return true;
+            // Sem secret, só local/testes aceitam; em produção o webhook
+            // sem assinatura verificável é recusado (nunca fail-open).
+            return ! app()->isProduction();
         }
 
         if (empty($xSignature) || empty($dataId)) {

@@ -37,8 +37,12 @@ fi
 
 # Executa seeders caso configurado (idempotente com firstOrCreate)
 if [ "$RUN_SEEDERS" = "true" ]; then
-    echo "Running database seeders..."
-    php artisan db:seed --force || true
+    if [ "$APP_ENV" = "production" ] && [ "$ALLOW_DEMO_SEED_IN_PRODUCTION" != "true" ]; then
+        echo "RUN_SEEDERS ignorado em produção (defina ALLOW_DEMO_SEED_IN_PRODUCTION=true e SEED_DEMO_PASSWORD para forçar)."
+    else
+        echo "Running database seeders..."
+        php artisan db:seed --force || true
+    fi
 fi
 
 # Se a porta foi customizada via PORT (ex: no Render) e o comando for artisan serve

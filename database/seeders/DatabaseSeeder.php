@@ -14,6 +14,7 @@ use App\Models\Subscription;
 use App\Models\User;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
+use RuntimeException;
 
 class DatabaseSeeder extends Seeder
 {
@@ -22,6 +23,14 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
+        // Senha dos usuários demo: vem do ambiente. Em produção o seeder
+        // demo só roda com senha definida explicitamente (nunca conhecida).
+        $demoPassword = env('SEED_DEMO_PASSWORD');
+        if (app()->isProduction() && ! $demoPassword) {
+            throw new RuntimeException('DatabaseSeeder demo bloqueado em produção sem SEED_DEMO_PASSWORD definida.');
+        }
+        $defaultPassword = Hash::make($demoPassword ?: 'password123');
+
         // 0. Estrutura Taxonômica de Categorias
         $this->call(CategorySeeder::class);
 
@@ -50,7 +59,6 @@ class DatabaseSeeder extends Seeder
             ]
         );
 
-        $defaultPassword = Hash::make('password123');
 
         // 2. Super Admin da Plataforma Alvora (Acesso irrestrito e faturamento global)
         $admin = User::firstOrCreate(
