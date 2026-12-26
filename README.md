@@ -1,13 +1,13 @@
 <div align="center">
 
-# Alvora
+# Alvora ![Desenvolvimento](https://img.shields.io/badge/Desenvolvimento-Cont%C3%ADnuo-FF9800?style=for-the-badge&logo=github&logoColor=white)
+**LMS B2B com IA anti-evasão: prevê quem vai abandonar o treinamento e intervém antes que aconteça.**
 
-**LMS B2B + B2C com IA anti-evasão: prevê quem vai abandonar o treinamento e intervém antes que aconteça.**
 
-![Tests](https://img.shields.io/badge/tests-350%20passed%20%C2%B7%201626%20assertions-brightgreen?logo=phpunit&logoColor=white)
+![Tests](https://img.shields.io/badge/tests-84%20passed%20%C2%B7%20329%20assertions-brightgreen?logo=phpunit&logoColor=white)
 ![PHP](https://img.shields.io/badge/PHP-8.3-777BB4?logo=php&logoColor=white)
-![Laravel](https://img.shields.io/badge/Laravel-13-FF2D20?logo=laravel&logoColor=white)
-![Livewire](https://img.shields.io/badge/Livewire-4-FB70A9?logo=livewire&logoColor=white)
+![Laravel](https://img.shields.io/badge/Laravel-12-FF2D20?logo=laravel&logoColor=white)
+![Livewire](https://img.shields.io/badge/Livewire-3-FB70A9?logo=livewire&logoColor=white)
 ![License](https://img.shields.io/badge/license-MIT-blue)
 
 </div>
@@ -18,10 +18,11 @@
 
 A evasão em EAD no Brasil chega a **41,6%**. Plataformas tradicionais só mostram o abandono *depois* que ele acontece. A Alvora calcula um **Score de Risco de Evasão (0–100)** por colaborador e dispara intervenções automáticas via IA **antes** da desistência.
 
+> 📸 Screenshot: Sala de Situação do RH com ranking de colaboradores por risco (`docs/screenshots/situation-room.png`)
 
 ## Por que a Alvora é diferente
 
-- **Predição, não relatório:** o score é recalculado automaticamente a cada 6 horas (scheduler + job em fila) e score alto (≥ 70) dispara alerta e intervenção; a Sala de Situação mostra o ranking de risco ao RH.
+- **Predição, não relatório:** o score é recalculado continuamente (Job em fila) e o alerta chega em tempo real via WebSocket (Reverb) quando o colaborador cruza o limiar de risco alto (≥ 70).
 - **Intervenção ativa:** score alto aciona o `EvasionInterventionService`, que gera uma mensagem personalizada por IA, sem depender de ação manual do RH.
 - **IA resiliente:** chat em baixa latência via Groq; análises e geração de currículo via OpenRouter com **fallback em cascata** (DeepSeek R1 → Llama 3.3 → Qwen 3). Um provedor fora do ar não derruba o produto.
 
@@ -39,12 +40,15 @@ Implementação: [`EvasionRiskCalculatorService`](app/Services/EvasionRiskCalcul
 
 ## Stack
 
-![Laravel](https://img.shields.io/badge/Laravel_13-FF2D20?logo=laravel&logoColor=white)
-![Livewire](https://img.shields.io/badge/Livewire_4-FB70A9?logo=livewire&logoColor=white)
+![Laravel](https://img.shields.io/badge/Laravel_12-FF2D20?logo=laravel&logoColor=white)
+![Livewire](https://img.shields.io/badge/Livewire_3-FB70A9?logo=livewire&logoColor=white)
 ![Tailwind](https://img.shields.io/badge/Tailwind_CSS-06B6D4?logo=tailwindcss&logoColor=white)
 ![Vite](https://img.shields.io/badge/Vite-646CFF?logo=vite&logoColor=white)
 ![MySQL](https://img.shields.io/badge/MySQL_8-4479A1?logo=mysql&logoColor=white)
 ![Redis](https://img.shields.io/badge/Redis_7-DC382D?logo=redis&logoColor=white)
+![Horizon](https://img.shields.io/badge/Laravel_Horizon-FF2D20?logo=laravel&logoColor=white)
+![Reverb](https://img.shields.io/badge/Laravel_Reverb-FF2D20?logo=laravel&logoColor=white)
+![Octane](https://img.shields.io/badge/Octane_+_FrankenPHP-FF2D20?logo=laravel&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker_multi--stage-2496ED?logo=docker&logoColor=white)
 ![Groq](https://img.shields.io/badge/Groq_API-F55036)
 ![OpenRouter](https://img.shields.io/badge/OpenRouter-6467F2)
@@ -61,7 +65,7 @@ DomPDF para certificados.
 - Health check da infraestrutura (`/api/health`)
 
 **RH (empresa)**
-- **Sala de Situação:** painel com score de risco e alertas por colaborador
+- **Sala de Situação:** painel em tempo real com score de risco e alertas por colaborador
 - Convite e gestão de colaboradores (aceite por token)
 - Trilhas de aprendizado por equipe
 - **Insights executivos por IA** sobre engajamento da empresa
@@ -81,32 +85,34 @@ DomPDF para certificados.
 
 **IA**
 - Score de risco de evasão com breakdown auditável
-- Intervenção automática em risco alto (alerta + mensagem gerada)
+- Intervenção automática em risco alto (broadcast + mensagem gerada)
 - Fallback em cascata entre modelos ([`OpenRouterResilientService`](app/Services/OpenRouterResilientService.php))
 - Chat de baixa latência ([`GroqAiService`](app/Services/GroqAiService.php))
 
+> 📸 Screenshot: Dashboard do aluno e Tutor IA (`docs/screenshots/student-dashboard.png`)
+> 📸 Screenshot: Gerador de currículo por IA no painel do instrutor (`docs/screenshots/curriculum-ai.png`)
 
 ## Arquitetura
 
 ```
- Browser (Blade + Livewire 4 + Tailwind)
-        │  HTTP
+ Browser (Blade + Livewire 3 + Tailwind)
+        │  HTTP / WebSocket
         ▼
  ┌──────────────────────────────┐        ┌──────────────────┐
- │ app: FrankenPHP (artisan     │◄──────►│ MySQL 8          │
- │  serve) · Livewire · Services│        └──────────────────┘
+ │ app: Octane + FrankenPHP     │◄──────►│ MySQL 8          │
+ │  Livewire · Services · Models│        └──────────────────┘
  └──────┬───────────────┬───────┘        ┌──────────────────┐
-        │ dispatch      │                │ Redis 7          │
+        │ dispatch      │ broadcast      │ Redis 7          │
         ▼               ▼                │ cache·fila·sessão│
  ┌─────────────┐  ┌───────────┐          └──────────────────┘
- │ worker      │  │ scheduler │
- │ queue:work  │  │ score 6/6h│
+ │ Horizon     │  │ Reverb    │
+ │ (workers)   │  │ (WS)      │
  └──────┬──────┘  └───────────┘
-        │ CalculateEvasionRiskJob (agendado)
+        │ CalculateEvasionRiskJob
         ▼
  EvasionRiskCalculatorService ──► score ≥ 70
         │                              │
-        │                   EvasionRiskAlertEvent
+        │                   EvasionRiskAlertEvent (WS)
         │                   EvasionInterventionService
         ▼                              ▼
    risk_scores              OpenRouter (cascata) / Groq
@@ -135,7 +141,7 @@ docker compose up -d --build
 ```
 
 O container `app` roda as migrations no boot (`RUN_MIGRATIONS=true`).
-Serviços: `app` (:8000), `worker` (filas), `scheduler` (recálculo do score a cada 6h), `mysql` e `redis` (só loopback). Horizon/Reverb/Octane não são dependências instaladas.
+Serviços: `app` (:8000), `mysql`, `redis`, `horizon`, `reverb`.
 
 - App: http://localhost:8000
 - Health: http://localhost:8000/api/health
@@ -144,7 +150,7 @@ Testes:
 
 ```bash
 docker compose exec app php artisan test
-# Tests: 350 passed, 1 skipped (1626 assertions)
+# Tests: 84 passed (329 assertions)
 ```
 
 ## Variáveis de ambiente
@@ -155,11 +161,16 @@ Além das padrão do Laravel (`.env.example`), adicione:
 APP_KEY=                       # obrigatória (php artisan key:generate --show)
 APP_URL=http://localhost:8000
 
-# Banco / Redis (senhas obrigatórias, sem default no compose)
+# Banco / Redis (defaults do docker-compose)
 DB_DATABASE=alvora
 DB_USERNAME=alvora
 DB_PASSWORD=secret
 DB_ROOT_PASSWORD=root_secret
+
+# Reverb (WebSocket)
+REVERB_APP_ID=alvora-app
+REVERB_APP_KEY=alvora-key
+REVERB_APP_SECRET=alvora-secret
 
 # IA
 GROQ_API_KEY=
@@ -172,8 +183,8 @@ MERCADO_PAGO_PUBLIC_KEY=
 MERCADO_PAGO_WEBHOOK_SECRET=
 ```
 
-Sem as chaves de IA/pagamento a aplicação sobe normalmente e os recursos dependentes degradam; em produção, webhook do Mercado Pago sem secret é recusado e o seeder demo não roda sem `SEED_DEMO_PASSWORD` explícita.
+Sem as chaves de IA/pagamento a aplicação sobe normalmente; os recursos dependentes degradam ou usam valores de teste.
 
 ## Licença
 
-MIT © Alvora
+[MIT](LICENSE) © Alvora
