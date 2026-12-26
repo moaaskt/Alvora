@@ -1,8 +1,8 @@
-# ALVORA — Plataforma de Cursos B2B com IA
+# ALVORA — Plataforma de Cursos B2B + B2C com IA
 
 ## What This Is
 
-Alvora é uma plataforma de treinamento corporativo (B2B) onde empresas contratam acesso para capacitar seus times através de cursos, trilhas de aprendizado e acompanhamento de desempenho. O diferencial central é um sistema de IA com intervenção ativa que prevê risco de evasão do colaborador em tempo hábil e age de forma proativa para retenção e engajamento.
+Alvora é uma plataforma de treinamento B2B + B2C: empresas contratam acesso para capacitar seus times e instrutores independentes vendem cursos para alunos finais, através de cursos, trilhas de aprendizado e acompanhamento de desempenho. (A virada B2B+B2C foi formalizada na Fase 08; o texto anterior dizia B2C fora de escopo e estava defasado.) O diferencial central é um sistema de IA com intervenção ativa que prevê risco de evasão do colaborador em tempo hábil e age de forma proativa para retenção e engajamento.
 
 ## Core Value
 
@@ -34,12 +34,11 @@ Combater a evasão no treinamento corporativo através do cálculo contínuo do 
 
 ### Active
 
-(Nenhum item pendente do Milestone v1.0 e da extensão de certificados — pronto para o Milestone v2.0)
+Fases 09–13 da virada B2B+B2C (instrutores independentes, catálogo/matrículas, certificados híbridos, IA multi-contexto, estabilização). Fase 08 fechada em 25/12/2026 na branch `developer`.
 
 ### Out of Scope
 
 - Modelo de Machine Learning proprietário em v1 — Na Fase 1 o score de evasão é calculado via motor de regras ponderadas determinísticas; o treinamento de ML supervisionado fica reservado para a Fase 2 após acúmulo de dados históricos.
-- Venda B2C avulsa para aluno final — O modelo é estritamente B2B (empresas contratam planos para seus colaboradores).
 - Aplicativo Mobile Nativo (iOS/Android) — Aplicação focada em Web responsiva no monolito Laravel + Livewire 4.
 
 ## Context
@@ -53,7 +52,7 @@ Combater a evasão no treinamento corporativo através do cálculo contínuo do 
 - **Tech Stack**: Monolito Modular Laravel 13 + Livewire 4 + Blade + Tailwind CSS 4 + MySQL 8 + Redis.
 - **IA Fallback**: Groq API para chat de baixa latência; OpenRouter para análise/geração com fallback não hardcoded (`deepseek/deepseek-r1:free`, `meta-llama/llama-3.3-70b-instruct:free`, `qwen/qwen3-235b-a22b:free`).
 - **Idiomático**: Código e documentação orientados em PT-BR.
-- **Infraestrutura**: Orquestração com Docker e monitoramento de filas com Horizon.
+- **Infraestrutura**: Orquestração com Docker Compose (app + worker + scheduler + MySQL + Redis).
 
 ## Key Decisions
 
@@ -66,4 +65,4 @@ Combater a evasão no treinamento corporativo através do cálculo contínuo do 
 | Templates Versionados de Certificado | Garante integridade histórica dos certificados emitidos mesmo após alterações visuais pelo instrutor/empresa | Validated ✅ |
 
 ---
-*Last updated: 2026-11-02 após sincronização completa da base de código*
+*Last updated: 2026-12-25 após fechamento da Fase 08 e correção das divergências GSD × código*
