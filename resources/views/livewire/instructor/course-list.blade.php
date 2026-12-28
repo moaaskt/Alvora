@@ -1,10 +1,10 @@
-<div class="px-space-xl py-space-lg flex flex-col gap-5 max-w-[1600px] mx-auto w-full">
+<div class="px-4 py-6 sm:px-6 lg:px-8 flex flex-col gap-5 max-w-[1600px] mx-auto w-full min-w-0">
     <!-- HEADER DA PÁGINA -->
     <header class="flex flex-col lg:flex-row lg:items-center justify-between gap-space-md">
         <div class="flex flex-col gap-1">
             <h1 class="font-headline-lg text-headline-lg text-slate-900 font-bold tracking-tight">Meus Cursos</h1>
             <p class="font-body-md text-body-md text-slate-500">
-                Catálogo de Treinamentos corporativos: publique novos programas e acompanhe métricas de retenção por curso.
+                Seus cursos corporativos e independentes: publique programas e acompanhe a estrutura de cada um.
             </p>
         </div>
         <div class="flex items-center gap-space-sm shrink-0">
@@ -160,7 +160,7 @@
                             <!-- CATEGORIA -->
                             <td class="py-3.5 px-4">
                                 <span class="inline-block px-2.5 py-0.5 rounded bg-slate-100 border border-slate-200/80 text-slate-600 text-xs font-medium">
-                                    Treinamento Corporativo
+                                    {{ $course->category?->name ?? ($course->isIndependent() ? 'Curso Independente' : 'Treinamento Corporativo') }}
                                 </span>
                             </td>
 
@@ -192,15 +192,20 @@
                                         Arquivado
                                     </span>
                                 @endif
+                                @if($course->isIndependent())
+                                    <span class="mt-1 block text-[11px] font-medium {{ $course->review_status === 'approved' ? 'text-emerald-600' : ($course->review_status === 'rejected' ? 'text-rose-600' : 'text-amber-600') }}">
+                                        {{ $course->review_status === 'approved' ? 'Revisão aprovada' : ($course->review_status === 'rejected' ? 'Revisão rejeitada' : 'Aguardando revisão') }}
+                                    </span>
+                                @endif
                             </td>
 
                             <!-- MODALIDADE / PREÇO -->
                             <td class="py-3.5 px-4">
                                 <div class="flex flex-col items-start gap-0.5">
                                     <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-800 font-semibold text-xs border border-slate-200/60">
-                                        Incluso
+                                        {{ $course->isIndependent() ? $course->formattedPrice() : 'Incluso' }}
                                     </span>
-                                    <span class="text-[11px] text-slate-400 font-normal">( Vitalício )</span>
+                                    <span class="text-[11px] text-slate-400 font-normal">{{ $course->isIndependent() ? 'Instrutor independente' : '( Vitalício )' }}</span>
                                 </div>
                             </td>
 

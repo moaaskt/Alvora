@@ -189,6 +189,11 @@
                 </form>
             </div>
 
+            <p class="text-center text-sm text-slate-500">
+                Quer ensinar na Alvora?
+                <a href="{{ route('instructors.register') }}" class="font-semibold text-blue-600 hover:text-blue-700 hover:underline">Solicitar perfil de instrutor independente</a>
+            </p>
+
             <!-- ACESSOS DE DEMONSTRAÇÃO / SANDBOX (Visualmente Secundários) -->
             <div x-data="{ openDemo: false }" class="border border-slate-200 rounded-xl bg-white/70 overflow-hidden text-xs">
                 <button type="button" 

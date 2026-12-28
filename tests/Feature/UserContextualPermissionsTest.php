@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Enums\UserRole;
 use App\Models\Company;
+use App\Models\InstructorProfile;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -94,7 +95,16 @@ class UserContextualPermissionsTest extends TestCase
             'company_id' => null,
         ]);
 
-        $this->assertTrue($independentInstructor->canTeachInContext(null));
+        $this->assertFalse(
+            $independentInstructor->canTeachInContext(null),
+            'Sem perfil aprovado, instrutor independente não pode lecionar'
+        );
+        InstructorProfile::create([
+            'user_id' => $independentInstructor->id,
+            'onboarding_status' => InstructorProfile::STATUS_APPROVED,
+            'is_public' => true,
+        ]);
+        $this->assertTrue($independentInstructor->fresh()->canTeachInContext(null));
         $this->assertFalse(
             $independentInstructor->canTeachInContext($company->id),
             'Instrutor independente não possui permissão automática em empresa sem vínculo ativo'

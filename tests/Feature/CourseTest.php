@@ -36,7 +36,7 @@ class CourseTest extends TestCase
 
         $response = $this->get(route('instructor.courses.index'));
         $response->assertStatus(200);
-        $response->assertSee('Catálogo de Treinamentos');
+        $response->assertSee('Meus Cursos');
         $response->assertSee('Criar Novo Curso');
     }
 

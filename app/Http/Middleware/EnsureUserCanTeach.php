@@ -27,7 +27,10 @@ class EnsureUserCanTeach
 
         $companyId = $user->company_id;
 
-        if (!$user->canTeachInContext($companyId)) {
+        $canTeach = $user->isApprovedIndependentInstructor()
+            || ($companyId !== null && $user->canTeachInContext($companyId));
+
+        if (!$canTeach) {
             abort(403, 'Acesso restrito ao perfil de instrutor no contexto ativo.');
         }
 

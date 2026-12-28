@@ -1,4 +1,4 @@
-<div class="px-space-xl py-space-lg flex flex-col gap-space-lg max-w-[1600px] mx-auto w-full">
+<div class="px-4 py-6 sm:px-6 lg:px-8 flex flex-col gap-6 max-w-[1600px] mx-auto w-full min-w-0">
 
     <!-- Header da Seção: Título Executivo, Contexto da Empresa e Ações -->
     <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-space-md">
@@ -36,13 +36,13 @@
     "></div>
 
     <!-- Grid de Métricas / KPIs (Executive KPI Tiles) -->
-    <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-space-md">
+    <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         <!-- Card 1: Alto Risco -->
-        <div class="p-space-lg rounded-xl bg-surface-container-lowest shadow-sm flex flex-col justify-between relative overflow-hidden group hover:shadow-md transition-shadow border border-slate-200/60">
-            <div class="flex items-center justify-between">
-                <span class="font-body-sm text-body-sm text-on-surface-variant font-medium">Alto Risco de Evasão</span>
-                <div class="flex items-center gap-2">
-                    <span class="inline-flex items-center rounded-md bg-error text-on-error px-2.5 py-0.5 text-xs font-semibold shadow-sm">
+        <div class="min-w-0 p-5 sm:p-6 rounded-xl bg-surface-container-lowest shadow-sm flex flex-col justify-between relative overflow-hidden group hover:shadow-md transition-shadow border border-slate-200/60">
+            <div class="flex items-start justify-between gap-3">
+                <span class="min-w-0 font-body-sm text-body-sm text-on-surface-variant font-medium leading-snug">Alto Risco de Evasão</span>
+                <div class="flex shrink-0 items-center gap-2">
+                    <span class="inline-flex shrink-0 items-center rounded-md bg-error text-on-error px-2.5 py-0.5 text-xs font-semibold shadow-sm">
                         Crítico
                     </span>
                     <x-icon name="exclamation-triangle-fill" class="w-4 h-4 text-rose-600" />
@@ -52,18 +52,18 @@
                 <span class="font-stat-value text-stat-value text-on-surface font-bold tracking-tight">{{ $highRiskCount }}</span>
                 <span class="font-label-md text-label-md text-error font-semibold">({{ $highRiskPercent }}%)</span>
             </div>
-            <div class="flex items-center justify-between pt-1 border-t border-slate-100">
+            <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 pt-2 border-t border-slate-100">
                 <span class="font-label-sm text-label-sm text-on-surface-variant">Score de risco &gt; 70 pts</span>
                 <span class="font-label-sm text-label-sm text-error font-semibold">Ação Imediata</span>
             </div>
         </div>
 
         <!-- Card 2: Médio Risco / Atenção -->
-        <div class="p-space-lg rounded-xl bg-surface-container-lowest shadow-sm flex flex-col justify-between relative overflow-hidden group hover:shadow-md transition-shadow border border-slate-200/60">
-            <div class="flex items-center justify-between">
-                <span class="font-body-sm text-body-sm text-on-surface-variant font-medium">Atenção / Médio Risco</span>
-                <div class="flex items-center gap-2">
-                    <span class="inline-flex items-center rounded-md bg-amber-500 text-white px-2.5 py-0.5 text-xs font-semibold shadow-sm">
+        <div class="min-w-0 p-5 sm:p-6 rounded-xl bg-surface-container-lowest shadow-sm flex flex-col justify-between relative overflow-hidden group hover:shadow-md transition-shadow border border-slate-200/60">
+            <div class="flex items-start justify-between gap-3">
+                <span class="min-w-0 font-body-sm text-body-sm text-on-surface-variant font-medium leading-snug">Atenção / Médio Risco</span>
+                <div class="flex shrink-0 items-center gap-2">
+                    <span class="inline-flex shrink-0 items-center rounded-md bg-amber-500 text-white px-2.5 py-0.5 text-xs font-semibold shadow-sm">
                         Alerta Ativo
                     </span>
                     <x-icon name="hourglass-split" class="w-4 h-4 text-amber-600" />
@@ -75,18 +75,18 @@
                     ({{ $totalStudents > 0 ? round(($mediumRiskCount / $totalStudents) * 100) : 0 }}%)
                 </span>
             </div>
-            <div class="flex items-center justify-between pt-1 border-t border-slate-100">
+            <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 pt-2 border-t border-slate-100">
                 <span class="font-label-sm text-label-sm text-on-surface-variant">Score entre 40 e 69 pts</span>
                 <span class="font-label-sm text-label-sm text-amber-600 font-semibold">Monitoramento</span>
             </div>
         </div>
 
         <!-- Card 3: Baixo Risco / Engajados -->
-        <div class="p-space-lg rounded-xl bg-surface-container-lowest shadow-sm flex flex-col justify-between relative overflow-hidden group hover:shadow-md transition-shadow border border-slate-200/60">
-            <div class="flex items-center justify-between">
-                <span class="font-body-sm text-body-sm text-on-surface-variant font-medium">Engajados / Baixo Risco</span>
-                <div class="flex items-center gap-2">
-                    <span class="inline-flex items-center rounded-md bg-emerald-600 text-white px-2.5 py-0.5 text-xs font-semibold shadow-sm">
+        <div class="min-w-0 p-5 sm:p-6 rounded-xl bg-surface-container-lowest shadow-sm flex flex-col justify-between relative overflow-hidden group hover:shadow-md transition-shadow border border-slate-200/60">
+            <div class="flex items-start justify-between gap-3">
+                <span class="min-w-0 font-body-sm text-body-sm text-on-surface-variant font-medium leading-snug">Engajados / Baixo Risco</span>
+                <div class="flex shrink-0 items-center gap-2">
+                    <span class="inline-flex shrink-0 items-center rounded-md bg-emerald-600 text-white px-2.5 py-0.5 text-xs font-semibold shadow-sm">
                         Saudável
                     </span>
                     <x-icon name="check-circle-fill" class="w-4 h-4 text-emerald-600" />
@@ -98,17 +98,17 @@
                     ({{ $totalStudents > 0 ? round(($lowRiskCount / $totalStudents) * 100) : 0 }}%)
                 </span>
             </div>
-            <div class="flex items-center justify-between pt-1 border-t border-slate-100">
+            <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 pt-2 border-t border-slate-100">
                 <span class="font-label-sm text-label-sm text-on-surface-variant">Score entre 0 e 39 pts</span>
                 <span class="font-label-sm text-label-sm text-emerald-600 font-semibold">Ritmo Constante</span>
             </div>
         </div>
 
         <!-- Card 4: Intervenções Alvora AI -->
-        <div class="p-space-lg rounded-xl bg-surface-container-lowest shadow-sm flex flex-col justify-between relative overflow-hidden group hover:shadow-md transition-shadow border border-slate-200/60">
-            <div class="flex items-center justify-between">
-                <span class="font-body-sm text-body-sm text-on-surface-variant font-medium">Intervenções Alvora AI</span>
-                <span class="inline-flex items-center rounded-md bg-blue-600 text-white px-2.5 py-0.5 text-xs font-semibold shadow-sm">
+        <div class="min-w-0 p-5 sm:p-6 rounded-xl bg-surface-container-lowest shadow-sm flex flex-col justify-between relative overflow-hidden group hover:shadow-md transition-shadow border border-slate-200/60">
+            <div class="flex items-start justify-between gap-3">
+                <span class="min-w-0 font-body-sm text-body-sm text-on-surface-variant font-medium leading-snug">Intervenções Alvora AI</span>
+                <span class="inline-flex shrink-0 items-center rounded-md bg-blue-600 text-white px-2.5 py-0.5 text-xs font-semibold shadow-sm">
                     Autônomo
                 </span>
             </div>
@@ -116,7 +116,7 @@
                 <span class="font-stat-value text-stat-value text-on-surface font-bold tracking-tight">{{ $interventionsCount }}</span>
                 <span class="font-label-md text-label-md text-on-surface-variant">ações este mês</span>
             </div>
-            <div class="flex items-center justify-between pt-1 border-t border-slate-100">
+            <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 pt-2 border-t border-slate-100">
                 <span class="font-label-sm text-label-sm text-on-surface-variant">Disparos proativos</span>
                 <span class="font-label-sm text-label-sm text-primary font-semibold">Copilot AI</span>
             </div>
@@ -124,9 +124,9 @@
     </div>
 
     <!-- Heatmap & Matriz de Risco em Tempo Real -->
-    <div class="rounded-xl bg-surface-container-lowest p-space-lg shadow-sm flex flex-col gap-space-md border border-slate-200/60">
+    <div class="min-w-0 rounded-xl bg-surface-container-lowest p-5 sm:p-6 shadow-sm flex flex-col gap-4 border border-slate-200/60">
         <!-- Topo do Heatmap: Título e Legendas -->
-        <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-2 border-b border-slate-200/60">
+        <div class="flex flex-col xl:flex-row xl:items-start justify-between gap-4 pb-4 border-b border-slate-200/60">
             <div class="flex flex-col gap-1">
                 <div class="flex items-center gap-2">
                     <svg class="w-5 h-5 text-primary shrink-0 stroke-[1.75]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -140,7 +140,7 @@
             </div>
 
             <!-- Legenda Explicativa -->
-            <div class="flex items-center flex-wrap gap-2 text-label-sm font-label-sm">
+            <div class="flex max-w-2xl items-center flex-wrap gap-2 text-label-sm font-label-sm xl:justify-end">
                 <div class="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-tertiary-fixed text-on-tertiary-fixed font-semibold">
                     <span class="w-2 h-2 rounded-full bg-tertiary"></span>
                     Verde (0-39 pts): Seguro / Saudável
@@ -357,11 +357,11 @@
     <!-- Tabela de Dados e Gestão Preditiva de Colaboradores -->
     <div class="rounded-xl bg-surface-container-lowest shadow-sm overflow-hidden flex flex-col border border-slate-200/60">
         <!-- Toolbar: Segmented Controls + Busca + Filtros Avançados -->
-        <div class="p-space-md flex flex-col gap-3.5 bg-surface-container-lowest border-b border-slate-200/60">
+        <div class="p-4 sm:p-5 flex flex-col gap-3.5 bg-surface-container-lowest border-b border-slate-200/60">
             <!-- Linha 1: Segmented Tabs Faixa de Risco + Busca -->
             <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-space-md">
                 <!-- Segmented Tabs shadcn -->
-                <div class="inline-flex items-center p-1 rounded-xl bg-surface-container-low gap-1 self-start border border-slate-200/60">
+                <div class="inline-flex max-w-full items-center overflow-x-auto p-1 rounded-xl bg-surface-container-low gap-1 self-start border border-slate-200/60">
                     <button wire:click="setFilter('all')" type="button"
                             class="px-3 py-1.5 rounded-lg text-body-sm font-label-md font-semibold transition-all flex items-center gap-1.5 {{ $filterLevel === 'all' ? 'bg-surface-container-lowest text-on-surface shadow-sm' : 'text-on-surface-variant hover:text-on-surface' }}">
                         <span>Todos</span>
@@ -466,7 +466,7 @@
 
         <!-- Tabela -->
         <div class="overflow-x-auto">
-            <table class="w-full text-left border-collapse">
+            <table class="w-full min-w-[920px] text-left border-collapse">
                 <thead>
                     <tr class="bg-surface-container-low h-11 font-table-header text-table-header text-secondary uppercase tracking-wider border-b border-slate-200/60">
                         <th class="px-space-md py-2 font-semibold">Colaborador</th>

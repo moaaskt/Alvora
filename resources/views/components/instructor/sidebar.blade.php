@@ -1,5 +1,5 @@
 <!-- Left Sidebar: Fixed Clean Enterprise Navigation -->
-<aside class="fixed left-0 top-0 h-screen w-72 bg-surface-container-lowest z-50 flex flex-col justify-between shadow-[0_1px_8px_rgba(0,0,0,0.04)] border-r border-slate-200/60">
+<aside class="fixed left-0 top-0 h-screen w-72 bg-surface-container-lowest z-50 hidden lg:flex flex-col justify-between shadow-[0_1px_8px_rgba(0,0,0,0.04)] border-r border-slate-200/60">
     <div class="flex flex-col">
         <!-- Brand Logo Header -->
         <div class="h-16 px-space-lg flex items-center justify-between border-b border-slate-100">
@@ -15,8 +15,9 @@
         @php
             $sidebarUser = auth()->user();
             $sidebarCompanyId = $sidebarUser?->company_id ?? 0;
-            $canManage = $sidebarUser?->canManageCompany($sidebarCompanyId) ?? false;
-            $canTeach = $sidebarUser?->canTeachInContext($sidebarCompanyId) ?? false;
+            $canManage = $sidebarCompanyId ? ($sidebarUser?->canManageCompany($sidebarCompanyId) ?? false) : false;
+            $canTeach = ($sidebarUser?->isApprovedIndependentInstructor() ?? false)
+                || ($sidebarCompanyId ? ($sidebarUser?->canTeachInContext($sidebarCompanyId) ?? false) : false);
         @endphp
 
         <!-- Navigation Links -->
@@ -38,7 +39,7 @@
                             <span>Cursos</span>
                         </div>
                         <span class="px-2 py-0.5 rounded-full font-label-sm text-label-sm {{ request()->routeIs('instructor.courses.*') ? 'bg-white/20 text-white font-semibold' : 'bg-surface-container text-on-surface-variant font-semibold' }}">
-                            {{ \App\Models\Course::count() }}
+                            {{ \App\Models\Course::where('instructor_id', $sidebarUser?->id)->count() }}
                         </span>
                     </a>
 

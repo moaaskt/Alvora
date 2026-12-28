@@ -70,6 +70,87 @@
     --color-on-secondary-container: #5C647A;
     --color-outline: #737686;
     --color-outline-variant: #C3C6D7;
+    /* Tokens Stitch usados pelos painéis (antes só existiam no CDN dos layouts). */
+    --color-on-primary-fixed-variant: #003EA8;
+    --color-inverse-primary: #B4C5FF;
+    --color-primary-fixed-dim: #B4C5FF;
+    --color-on-primary-fixed: #00174B;
+    --color-surface-tint: #0053DB;
+    --color-error: #BA1A1A;
+    --color-on-tertiary: #FFFFFF;
+    --color-on-error-container: #93000A;
+    --color-error-container: #FFDAD6;
+    --color-on-secondary-fixed: #131B2E;
+    --color-on-background: #0B1C30;
+    --color-background: #F8F9FF;
+    --color-secondary-fixed: #DAE2FD;
+    --color-on-secondary: #FFFFFF;
+    --color-on-primary-container: #EEEFFF;
+    --color-surface-variant: #D3E4FE;
+    --color-inverse-surface: #213145;
+    --color-secondary-container: #DAE2FD;
+    --color-on-secondary-container: #5C647A;
+    --color-primary-fixed: #DBE1FF;
+    --color-on-error: #FFFFFF;
+    --color-tertiary-fixed-dim: #4EDEA3;
+    --color-on-tertiary-fixed-variant: #005236;
+    --color-inverse-on-surface: #EAF1FF;
+
+    --spacing-gutter: 1.5rem;
+    --spacing-space-2xs: 0.25rem;
+    --spacing-space-xs: 0.5rem;
+    --spacing-space-sm: 0.75rem;
+    --spacing-space-md: 1rem;
+    --spacing-space-lg: 1.5rem;
+    --spacing-space-xl: 2rem;
+    --spacing-space-2xl: 3rem;
+    --spacing-margin: 2rem;
+
+    --font-body-sm: 'Geist Variable', system-ui, sans-serif;
+    --font-body-md: 'Geist Variable', system-ui, sans-serif;
+    --font-body-lg: 'Geist Variable', system-ui, sans-serif;
+    --font-label-sm: 'Geist Variable', system-ui, sans-serif;
+    --font-label-md: 'Geist Variable', system-ui, sans-serif;
+    --font-headline-sm: 'Geist Variable', system-ui, sans-serif;
+    --font-headline-md: 'Geist Variable', system-ui, sans-serif;
+    --font-headline-lg: 'Geist Variable', system-ui, sans-serif;
+    --font-display-lg: 'Geist Variable', system-ui, sans-serif;
+    --font-display-lg-mobile: 'Geist Variable', system-ui, sans-serif;
+    --font-stat-value: 'Geist Variable', system-ui, sans-serif;
+    --font-table-header: 'Geist Variable', system-ui, sans-serif;
+
+    --text-body-sm: 12px;
+    --text-body-sm--line-height: 16px;
+    --text-body-md: 14px;
+    --text-body-md--line-height: 20px;
+    --text-body-lg: 16px;
+    --text-body-lg--line-height: 24px;
+    --text-label-sm: 11px;
+    --text-label-sm--line-height: 14px;
+    --text-label-sm--letter-spacing: 0.03em;
+    --text-label-md: 13px;
+    --text-label-md--line-height: 18px;
+    --text-headline-sm: 16px;
+    --text-headline-sm--line-height: 24px;
+    --text-headline-sm--letter-spacing: -0.01em;
+    --text-headline-md: 20px;
+    --text-headline-md--line-height: 28px;
+    --text-headline-md--letter-spacing: -0.015em;
+    --text-headline-lg: 24px;
+    --text-headline-lg--line-height: 32px;
+    --text-headline-lg--letter-spacing: -0.02em;
+    --text-display-lg: 32px;
+    --text-display-lg--line-height: 40px;
+    --text-display-lg--letter-spacing: -0.025em;
+    --text-display-lg-mobile: 26px;
+    --text-display-lg-mobile--line-height: 32px;
+    --text-display-lg-mobile--letter-spacing: -0.02em;
+    --text-stat-value: 28px;
+    --text-stat-value--line-height: 34px;
+    --text-stat-value--letter-spacing: -0.025em;
+    --text-table-header: 12px;
+    --text-table-header--line-height: 16px;
+    --text-table-header--letter-spacing: 0.02em;
 }
 
 body {

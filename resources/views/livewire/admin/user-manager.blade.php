@@ -218,7 +218,7 @@
                                 @else
                                     <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium bg-blue-50 text-blue-700 border border-blue-200/80">
                                         <span class="w-1.5 h-1.5 rounded-full bg-blue-500"></span>
-                                        Alvora Global HQ
+                                        {{ $user->instructorProfile ? 'Instrutor independente' : 'Alvora Global HQ' }}
                                     </span>
                                 @endif
                             </td>
@@ -243,6 +243,11 @@
                                         <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
                                         Instrutor
                                     </span>
+                                    @if($user->instructorProfile)
+                                        <span class="mt-1 block text-[11px] font-semibold {{ $user->instructorProfile->onboarding_status === 'approved' ? 'text-emerald-600' : ($user->instructorProfile->onboarding_status === 'pending' ? 'text-amber-600' : 'text-rose-600') }}">
+                                            {{ match($user->instructorProfile->onboarding_status) { 'approved' => 'Independente aprovado', 'pending' => 'Independente pendente', 'rejected' => 'Independente rejeitado', default => 'Independente suspenso' } }}
+                                        </span>
+                                    @endif
                                 @else
                                     <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-slate-50 text-slate-600 border border-slate-200/80">
                                         <span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>
@@ -293,6 +298,22 @@
                                            class="p-1.5 rounded-lg text-slate-500 hover:text-blue-600 hover:bg-blue-50 transition-colors">
                                             <x-icon name="plus-lg" class="w-4 h-4" />
                                         </a>
+                                    @endif
+
+                                    @if($user->instructorProfile && $user->instructorProfile->onboarding_status !== 'approved')
+                                        <button wire:click="reviewInstructorProfile({{ $user->id }}, 'approved')" type="button" title="Aprovar instrutor independente" class="p-1.5 rounded-lg text-emerald-600 hover:bg-emerald-50 transition-colors cursor-pointer">
+                                            <x-icon name="check-circle-fill" class="w-4 h-4" />
+                                        </button>
+                                    @endif
+                                    @if($user->instructorProfile && $user->instructorProfile->onboarding_status === 'approved')
+                                        <button wire:click="reviewInstructorProfile({{ $user->id }}, 'suspended')" type="button" title="Suspender instrutor independente" class="p-1.5 rounded-lg text-amber-600 hover:bg-amber-50 transition-colors cursor-pointer">
+                                            <x-icon name="pause-circle-fill" class="w-4 h-4" />
+                                        </button>
+                                    @endif
+                                    @if($user->instructorProfile && $user->instructorProfile->onboarding_status === 'pending')
+                                        <button wire:click="reviewInstructorProfile({{ $user->id }}, 'rejected')" type="button" title="Rejeitar instrutor independente" class="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer">
+                                            <x-icon name="x-circle-fill" class="w-4 h-4" />
+                                        </button>
                                     @endif
 
                                     <!-- Redefinir Senha -->

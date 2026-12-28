@@ -1,4 +1,4 @@
-<div x-data="{ showPublicPreviewModal: false, previewDevice: 'desktop' }" class="px-space-xl py-space-lg flex flex-col gap-6 max-w-[1600px] mx-auto w-full">
+<div x-data="{ showPublicPreviewModal: false, previewDevice: 'desktop' }" class="px-4 py-6 sm:px-6 lg:px-8 flex flex-col gap-6 max-w-[1600px] mx-auto w-full min-w-0">
     <!-- SUB-NAV / BREADCRUMBS & STATUS TOP BAR -->
     <div class="flex flex-wrap items-center justify-between gap-3">
         <div class="flex items-center gap-2">
@@ -45,10 +45,10 @@
     <header class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-2 border-b border-slate-200/70">
         <div class="flex flex-col gap-1 max-w-3xl">
             <h1 class="font-headline-lg text-headline-lg text-slate-900 font-bold tracking-tight">
-                {{ $courseId ? 'Atualizar: ' . ($title ?: 'Curso') : 'Criar Novo Treinamento Corporativo' }}
+                {{ $courseId ? 'Atualizar: ' . ($title ?: 'Curso') : ($ownership_context === 'independent' ? 'Criar Novo Curso Independente' : 'Criar Novo Treinamento Corporativo') }}
             </h1>
             <p class="text-xs text-slate-500">
-                {{ $courseId ? 'Atualize as informações gerais, grade curricular e avaliações deste programa corporativo.' : 'Preencha os dados essenciais para cadastrar um novo programa de capacitação no catálogo da empresa.' }}
+                {{ $courseId ? 'Atualize as informações gerais, grade curricular e avaliações deste curso.' : ($ownership_context === 'independent' ? 'Preencha os dados essenciais do seu curso. A publicação passa pela revisão da Alvora.' : 'Preencha os dados essenciais para cadastrar um novo programa de capacitação no catálogo da empresa.') }}
             </p>
         </div>
 
@@ -253,6 +253,53 @@
                                 <span class="text-rose-500 text-xs">{{ $message }}</span>
                             @enderror
                         </div>
+                    </div>
+
+
+                    <!-- Contexto de propriedade e comercialização -->
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+                        <div class="flex flex-col gap-1.5">
+                            <label class="text-xs font-semibold text-slate-700" for="course-context">Contexto do curso *</label>
+                            <select id="course-context" wire:model.live="ownership_context" @disabled($courseId)
+                                    class="w-full h-10 px-3.5 rounded-xl bg-white border border-slate-200 text-slate-800 text-xs font-medium focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 disabled:bg-slate-100 disabled:text-slate-500">
+                                @if($canTeachCorporate || $ownership_context === 'corporate')
+                                    <option value="corporate">Corporativo{{ $companyName ? ' — '.$companyName : '' }}</option>
+                                @endif
+                                @if($canTeachIndependent || $ownership_context === 'independent')
+                                    <option value="independent">Instrutor independente</option>
+                                @endif
+                            </select>
+                            <span class="text-[11px] leading-relaxed text-slate-500">
+                                {{ $ownership_context === 'independent' ? 'Curso seu, sem vínculo com empresa. Publicação sujeita à revisão da Alvora.' : 'Curso vinculado à empresa ativa e ao isolamento corporativo.' }}
+                            </span>
+                            @error('ownership_context')<span class="text-rose-500 text-xs">{{ $message }}</span>@enderror
+                        </div>
+
+                        @if($ownership_context === 'independent')
+                            <div class="flex flex-col gap-1.5">
+                                <label class="text-xs font-semibold text-slate-700" for="course-price">Preço para o aluno (R$)</label>
+                                <input id="course-price" wire:model="price" type="text" inputmode="decimal" placeholder="149,90"
+                                       class="w-full h-10 px-3.5 rounded-xl bg-white border @error('price') border-rose-500 @else border-slate-200 @enderror text-slate-800 text-sm font-medium focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 shadow-2xs">
+                                <span class="text-[11px] leading-relaxed text-slate-500">Use 0,00 para gratuito. Comissão da plataforma conforme seu perfil; checkout entra na próxima fase.</span>
+                                @error('price')<span class="text-rose-500 text-xs">{{ $message }}</span>@enderror
+                            </div>
+                        @endif
+
+                        @if($courseId && $ownership_context === 'independent')
+                            <div class="md:col-span-2 flex flex-wrap items-center gap-2 text-xs">
+                                <span class="font-semibold text-slate-700">Revisão Alvora:</span>
+                                @if($review_status === 'approved')
+                                    <span class="inline-flex items-center rounded-md bg-emerald-600 px-2.5 py-0.5 font-semibold text-white">Aprovado</span>
+                                @elseif($review_status === 'rejected')
+                                    <span class="inline-flex items-center rounded-md bg-rose-600 px-2.5 py-0.5 font-semibold text-white">Rejeitado</span>
+                                @else
+                                    <span class="inline-flex items-center rounded-md bg-amber-500 px-2.5 py-0.5 font-semibold text-white">Aguardando revisão</span>
+                                @endif
+                                @if($course?->review_notes)
+                                    <span class="text-slate-500">{{ $course->review_notes }}</span>
+                                @endif
+                            </div>
+                        @endif
                     </div>
 
                     <!-- Descrição Completa com Editor WYSIWYG Estilo Stitch -->

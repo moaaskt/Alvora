@@ -22,6 +22,11 @@ class PublicCourseController extends Controller
         // 1. Resolve course by slug without global tenant scope (public showcase)
         $course = Course::withoutGlobalScopes()
             ->where('slug', $slug)
+            // Slug é único por contexto. Em colisão corporativo/independente,
+            // a página pública prefere o curso independente publicado e
+            // aprovado; depois o corporativo publicado.
+            ->orderByRaw("CASE WHEN ownership_type = 'independent' AND status = 'published' AND review_status = 'approved' THEN 0 WHEN status = 'published' THEN 1 ELSE 2 END")
+            ->orderBy('id')
             ->with([
                 'instructor:id,company_id,name,role',
                 'category:id,name,slug',
@@ -41,15 +46,21 @@ class PublicCourseController extends Controller
             ($user->isCompanyAdmin() && $user->company_id === $course->company_id)
         );
 
-        if ($course->status !== 'published' && !$canPreviewDraft) {
+        $publiclyVisible = $course->status === 'published'
+            && (!$course->isIndependent() || $course->review_status === Course::REVIEW_APPROVED);
+        if (!$publiclyVisible && !$canPreviewDraft) {
             abort(404);
         }
 
-        $isPreviewMode = $course->status !== 'published' || request()->boolean('preview');
+        $isPreviewMode = !$publiclyVisible || request()->boolean('preview');
 
         // 2. Fetch related published courses from the same tenant or category (excluding current)
         $relatedCourses = Course::withoutGlobalScopes()
-            ->where('company_id', $course->company_id)
+            ->when($course->company_id,
+                fn ($query) => $query->where('company_id', $course->company_id),
+                fn ($query) => $query->whereNull('company_id')
+                    ->where('ownership_type', Course::OWNERSHIP_INDEPENDENT)
+                    ->where('review_status', Course::REVIEW_APPROVED))
             ->where('status', 'published')
             ->where('id', '!=', $course->id)
             ->select(['id', 'company_id', 'instructor_id', 'category_id', 'title', 'slug', 'description', 'thumbnail', 'status'])

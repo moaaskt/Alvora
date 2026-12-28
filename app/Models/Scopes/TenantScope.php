@@ -9,6 +9,21 @@ use Illuminate\Support\Facades\Auth;
 
 class TenantScope implements Scope
 {
+    /** Tabelas que também existem no contexto independente (company_id nulo). */
+    private const INDEPENDENT_CAPABLE_TABLES = [
+        'courses',
+        'modules',
+        'lessons',
+        'lesson_attachments',
+        'enrollments',
+        'lesson_progress',
+        'lesson_notes',
+        'quizzes',
+        'quiz_questions',
+        'quiz_attempts',
+        'certificates',
+    ];
+
     /**
      * Apply the scope to a given Eloquent query builder.
      * D-01: Transparent tenant filtering by session company_id.
@@ -27,11 +42,25 @@ class TenantScope implements Scope
             return;
         }
 
-        // Apply tenant isolation if user belongs to a company
+        $table = $model->getTable();
+        $independentCapable = in_array($table, self::INDEPENDENT_CAPABLE_TABLES, true);
+
         if (!empty($user->company_id)) {
-            $builder->where($model->getTable() . '.company_id', $user->company_id);
+            if ($independentCapable) {
+                // Tenant corporativo + contexto independente. A visibilidade
+                // fina (autor/publicado/matriculado) continua nas policies e
+                // no CourseAccessScope; aqui só não vazamos outro tenant.
+                $builder->where(function (Builder $query) use ($table, $user) {
+                    $query->where($table . '.company_id', $user->company_id)
+                        ->orWhereNull($table . '.company_id');
+                });
+            } else {
+                $builder->where($table . '.company_id', $user->company_id);
+            }
+        } elseif ($independentCapable) {
+            // Instrutor/aluno sem empresa só enxerga o contexto independente.
+            $builder->whereNull($table . '.company_id');
         } else {
-            // Usuário não-admin com company_id nulo não pode acessar registros de nenhum tenant
             $builder->whereRaw('1 = 0');
         }
     }

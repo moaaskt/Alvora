@@ -35,12 +35,22 @@ class CourseList extends Component
     public function togglePublish(int $courseId): void
     {
         $course = Course::findOrFail($courseId);
+        $this->authorize('update', $course);
+
+        if ($course->isIndependent() && $course->status !== 'published' && $course->review_status !== Course::REVIEW_APPROVED) {
+            $course->update([
+                'status' => 'draft',
+                'review_status' => Course::REVIEW_PENDING,
+            ]);
+            $this->dispatch('toast', message: "Curso '{$course->title}' enviado para revisão da Alvora.", type: 'success');
+            return;
+        }
 
         $newStatus = $course->status === 'published' ? 'draft' : 'published';
         $course->update(['status' => $newStatus]);
 
-        $message = $newStatus === 'published' 
-            ? "Curso '{$course->title}' publicado com sucesso!" 
+        $message = $newStatus === 'published'
+            ? "Curso '{$course->title}' publicado com sucesso!"
             : "Curso '{$course->title}' revertido para rascunho.";
 
         $this->dispatch('toast', message: $message, type: 'success');
@@ -70,11 +80,12 @@ class CourseList extends Component
 
     public function render()
     {
-        $totalCount = Course::count();
-        $publishedCount = Course::where('status', 'published')->count();
-        $draftCount = Course::where('status', 'draft')->count();
+        $baseQuery = Course::where('instructor_id', Auth::id());
+        $totalCount = (clone $baseQuery)->count();
+        $publishedCount = (clone $baseQuery)->where('status', 'published')->count();
+        $draftCount = (clone $baseQuery)->where('status', 'draft')->count();
 
-        $query = Course::with('instructor')
+        $query = (clone $baseQuery)->with(['instructor', 'category', 'company'])
             ->withCount(['modules', 'lessons', 'enrollments'])
             ->when(!empty($this->search), function ($q) {
                 $q->where(function ($sub) {

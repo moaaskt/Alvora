@@ -13,6 +13,13 @@ class Course extends Model
 {
     use HasFactory, BelongsToTenant;
 
+    public const OWNERSHIP_CORPORATE = 'corporate';
+    public const OWNERSHIP_INDEPENDENT = 'independent';
+    public const REVIEW_NOT_REQUIRED = 'not_required';
+    public const REVIEW_PENDING = 'pending';
+    public const REVIEW_APPROVED = 'approved';
+    public const REVIEW_REJECTED = 'rejected';
+
     /**
      * The attributes that are mass assignable.
      *
@@ -27,7 +34,24 @@ class Course extends Model
         'description',
         'thumbnail',
         'status',
+        'ownership_type',
+        'price_cents',
+        'currency',
+        'commission_rate_bps',
+        'review_status',
+        'reviewed_by_id',
+        'reviewed_at',
+        'review_notes',
     ];
+
+    protected function casts(): array
+    {
+        return [
+            'price_cents' => 'integer',
+            'commission_rate_bps' => 'integer',
+            'reviewed_at' => 'datetime',
+        ];
+    }
 
     /**
      * The accessors to append to the model's array form.
@@ -48,6 +72,18 @@ class Course extends Model
         static::addGlobalScope(new \App\Models\Scopes\CourseAccessScope);
 
         static::creating(function (Course $course) {
+            if (empty($course->ownership_type)) {
+                $course->ownership_type = empty($course->company_id)
+                    ? self::OWNERSHIP_INDEPENDENT
+                    : self::OWNERSHIP_CORPORATE;
+            }
+
+            if (empty($course->review_status)) {
+                $course->review_status = $course->isIndependent()
+                    ? self::REVIEW_PENDING
+                    : self::REVIEW_NOT_REQUIRED;
+            }
+
             if (empty($course->slug) && !empty($course->title)) {
                 $baseSlug = Str::slug($course->title);
                 $course->slug = static::generateUniqueSlug($baseSlug, $course->company_id);
@@ -80,7 +116,7 @@ class Course extends Model
 
         while (static::withoutGlobalScopes()
             ->where('slug', $slug)
-            ->when($companyId, fn ($q) => $q->where('company_id', $companyId))
+            ->when($companyId, fn ($q) => $q->where('company_id', $companyId), fn ($q) => $q->whereNull('company_id'))
             ->exists()) {
             $slug = "{$baseSlug}-{$counter}";
             $counter++;
@@ -95,6 +131,30 @@ class Course extends Model
     public static function runAsPublicShowcase(callable $callback): mixed
     {
         return \App\Models\Scopes\CourseAccessScope::runAsPublicShowcase($callback);
+    }
+
+    public function isIndependent(): bool
+    {
+        return $this->ownership_type === self::OWNERSHIP_INDEPENDENT || empty($this->company_id);
+    }
+
+    public function isCorporate(): bool
+    {
+        return !$this->isIndependent();
+    }
+
+    public function reviewer(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'reviewed_by_id');
+    }
+
+    public function formattedPrice(): string
+    {
+        if ((int) $this->price_cents === 0) {
+            return 'Gratuito';
+        }
+
+        return 'R$ '.number_format($this->price_cents / 100, 2, ',', '.');
     }
 
     /**
