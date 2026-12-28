@@ -31,7 +31,7 @@ class CoursePolicy
 
         if ($course->status === 'published') {
             if ($course->company_id === null) {
-                return true;
+                return $course->review_status === Course::REVIEW_APPROVED;
             }
             return (int) $user->company_id === (int) $course->company_id || $user->canManageCompany($course->company_id);
         }
@@ -45,6 +45,11 @@ class CoursePolicy
     public function create(User $user, ?int $companyId = null): bool
     {
         return $user->canTeachInContext($companyId);
+    }
+
+    public function review(User $user, Course $course): bool
+    {
+        return $user->isAlvoraAdmin() && $course->isIndependent();
     }
 
     /**

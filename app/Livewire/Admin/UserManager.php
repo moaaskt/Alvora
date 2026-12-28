@@ -4,6 +4,7 @@ namespace App\Livewire\Admin;
 
 use App\Enums\UserRole;
 use App\Models\Company;
+use App\Models\InstructorProfile;
 use App\Models\User;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
@@ -169,7 +170,7 @@ class UserManager extends Component
             'phone' => ['nullable', 'string', 'max:30'],
             'userRole' => ['required', Rule::in(UserRole::values())],
             'company_id' => [
-                $this->userRole === UserRole::ADMIN_ALVORA->value ? 'nullable' : 'required',
+                in_array($this->userRole, [UserRole::ADMIN_ALVORA->value, UserRole::INSTRUCTOR->value], true) ? 'nullable' : 'required',
                 'nullable',
                 'exists:companies,id',
             ],
@@ -214,6 +215,17 @@ class UserManager extends Component
         } else {
             $data['password'] = Hash::make($this->password);
             $user = User::create($data);
+            if ($user->role === UserRole::INSTRUCTOR && empty($user->company_id)) {
+                InstructorProfile::create([
+                    'user_id' => $user->id,
+                    'headline' => $user->job_title,
+                    'onboarding_status' => InstructorProfile::STATUS_APPROVED,
+                    'commission_rate_bps' => 3000,
+                    'is_public' => true,
+                    'reviewed_by_id' => auth()->id(),
+                    'reviewed_at' => now(),
+                ]);
+            }
             session()->flash('message', "Novo usuário '{$user->name}' criado com sucesso!");
         }
 
@@ -235,6 +247,37 @@ class UserManager extends Component
 
         $statusLabel = $user->is_active ? 'ativado' : 'desativado';
         session()->flash('message', "Usuário '{$user->name}' foi {$statusLabel} com sucesso.");
+    }
+
+    public function reviewInstructorProfile(int $userId, string $status): void
+    {
+        abort_unless(auth()->user()?->isAlvoraAdmin(), 403);
+        abort_unless(in_array($status, [
+            InstructorProfile::STATUS_APPROVED,
+            InstructorProfile::STATUS_REJECTED,
+            InstructorProfile::STATUS_SUSPENDED,
+        ], true), 422);
+
+        $user = User::withoutGlobalScopes()->with('instructorProfile')->findOrFail($userId);
+        $profile = $user->instructorProfile;
+        if (!$profile) {
+            session()->flash('error', 'Este instrutor não possui perfil independente.');
+            return;
+        }
+
+        $profile->update([
+            'onboarding_status' => $status,
+            'is_public' => $status === InstructorProfile::STATUS_APPROVED,
+            'reviewed_by_id' => auth()->id(),
+            'reviewed_at' => now(),
+        ]);
+
+        $label = match ($status) {
+            InstructorProfile::STATUS_APPROVED => 'aprovado',
+            InstructorProfile::STATUS_REJECTED => 'rejeitado',
+            default => 'suspenso',
+        };
+        session()->flash('message', "Perfil independente de '{$user->name}' {$label}.");
     }
 
     public function openPasswordModal(int $userId): void
@@ -384,7 +427,7 @@ class UserManager extends Component
     private function buildUserQuery()
     {
         $query = User::withoutGlobalScopes()
-            ->with(['company'])
+            ->with(['company', 'instructorProfile'])
             ->withCount(['courses', 'enrollments']);
 
         // Filtro por papel conforme a aba ativa

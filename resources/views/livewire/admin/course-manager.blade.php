@@ -50,7 +50,7 @@
     </div>
 
     <!-- 4 KPI CARDS RESUMO EXECUTIVO (BOOTSTRAP ICONS PADRÃO DASHBOARD) -->
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
         <!-- Card 1: Total de Cursos Globais -->
         <div class="bg-white rounded-xl p-5 border border-slate-200/80 shadow-xs flex flex-col justify-between hover:border-slate-300 transition-colors">
             <div class="flex items-center justify-between mb-3">
@@ -118,7 +118,7 @@
     <!-- BARRA DE BUSCA E FILTROS RÁPIDOS MULTI-TENANT -->
     <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-2xs">
         <div class="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
-            <div class="flex-1 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <div class="flex-1 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
                 <!-- Input de Busca -->
                 <div class="relative flex items-center">
                     <svg class="w-4 h-4 text-slate-400 absolute left-3.5 pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
@@ -135,6 +135,7 @@
                     <select wire:model.live="companyFilter" 
                             class="w-full h-10 px-3 pr-8 text-xs bg-slate-50 border border-slate-200 rounded-xl text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 cursor-pointer">
                         <option value="all">Todas as Empresas (Multi-Tenant)</option>
+                        <option value="independent">Instrutores independentes</option>
                         @foreach($companies as $comp)
                             <option value="{{ $comp->id }}">{{ $comp->name }}</option>
                         @endforeach
@@ -160,6 +161,16 @@
                         <option value="published">Apenas Publicados</option>
                         <option value="draft">Em Rascunho</option>
                         <option value="archived">Arquivados</option>
+                    </select>
+                </div>
+
+                <div class="relative">
+                    <select wire:model.live="reviewFilter"
+                            class="w-full h-10 px-3 pr-8 text-xs bg-slate-50 border border-slate-200 rounded-xl text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 cursor-pointer">
+                        <option value="all">Revisão: Todas</option>
+                        <option value="pending">Aguardando revisão</option>
+                        <option value="approved">Revisão aprovada</option>
+                        <option value="rejected">Revisão rejeitada</option>
                     </select>
                 </div>
             </div>
@@ -245,10 +256,10 @@
                             <td class="py-4 px-4">
                                 <div class="flex items-center gap-2">
                                     <div class="w-6 h-6 rounded-md bg-slate-100 text-slate-700 font-bold text-[10px] flex items-center justify-center shrink-0 border border-slate-200">
-                                        {{ substr($c->company?->name ?? 'HQ', 0, 2) }}
+                                        {{ substr($c->company?->name ?? 'IN', 0, 2) }}
                                     </div>
                                     <span class="font-medium text-xs text-slate-800 truncate">
-                                        {{ $c->company?->name ?? 'Alvora Global HQ' }}
+                                        {{ $c->company?->name ?? 'Instrutor independente' }}
                                     </span>
                                 </div>
                             </td>
@@ -291,11 +302,25 @@
                                     <span class="w-1.5 h-1.5 rounded-full bg-white"></span>
                                     <span>{{ $c->status === 'published' ? 'Publicado' : ($c->status === 'draft' ? 'Rascunho' : 'Arquivado') }}</span>
                                 </button>
+                                @if($c->isIndependent())
+                                    <span class="mt-1 block text-[11px] font-semibold {{ $c->review_status === 'approved' ? 'text-emerald-600' : ($c->review_status === 'rejected' ? 'text-rose-600' : 'text-amber-600') }}">
+                                        {{ $c->review_status === 'approved' ? 'Revisão aprovada' : ($c->review_status === 'rejected' ? 'Revisão rejeitada' : 'Aguardando revisão') }} · {{ $c->formattedPrice() }}
+                                    </span>
+                                @endif
                             </td>
 
                             <!-- Ações -->
                             <td class="py-4 px-4 text-right pr-6">
                                 <div class="flex items-center justify-end gap-1">
+                                    @if($c->isIndependent() && $c->review_status === 'pending')
+                                        <button wire:click="reviewCourse({{ $c->id }}, 'approved')" type="button" title="Aprovar e publicar" class="p-1.5 text-emerald-600 hover:bg-emerald-50 rounded-lg transition-colors cursor-pointer">
+                                            <x-icon name="check-circle-fill" class="w-4 h-4" />
+                                        </button>
+                                        <button wire:click="reviewCourse({{ $c->id }}, 'rejected')" type="button" title="Rejeitar revisão" class="p-1.5 text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer">
+                                            <x-icon name="x-circle-fill" class="w-4 h-4" />
+                                        </button>
+                                    @endif
+
                                     <!-- Ver Página Pública -->
                                     @if($c->slug)
                                         <a href="{{ route('courses.public.show', $c->slug) }}" 

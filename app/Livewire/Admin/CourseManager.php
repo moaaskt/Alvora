@@ -19,12 +19,14 @@ class CourseManager extends Component
     public string $companyFilter = 'all';
     public string $categoryFilter = 'all';
     public string $statusFilter = 'all';
+    public string $reviewFilter = 'all';
 
     protected $queryString = [
         'search' => ['except' => ''],
         'companyFilter' => ['except' => 'all'],
         'categoryFilter' => ['except' => 'all'],
         'statusFilter' => ['except' => 'all'],
+        'reviewFilter' => ['except' => 'all'],
     ];
 
     public function updatingSearch(): void
@@ -47,12 +49,18 @@ class CourseManager extends Component
         $this->resetPage();
     }
 
+    public function updatingReviewFilter(): void
+    {
+        $this->resetPage();
+    }
+
     public function resetFilters(): void
     {
         $this->search = '';
         $this->companyFilter = 'all';
         $this->categoryFilter = 'all';
         $this->statusFilter = 'all';
+        $this->reviewFilter = 'all';
         $this->resetPage();
     }
 
@@ -61,13 +69,44 @@ class CourseManager extends Component
         $course = Course::withoutGlobalScopes()->findOrFail($courseId);
 
         $newStatus = $course->status === 'published' ? 'draft' : 'published';
-        $course->update(['status' => $newStatus]);
+        $attributes = ['status' => $newStatus];
+        if ($course->isIndependent() && $newStatus === 'published') {
+            $attributes += [
+                'review_status' => Course::REVIEW_APPROVED,
+                'reviewed_by_id' => auth()->id(),
+                'reviewed_at' => now(),
+            ];
+        }
+        $course->update($attributes);
 
         $message = $newStatus === 'published'
             ? "Curso '{$course->title}' foi publicado com sucesso!"
             : "Curso '{$course->title}' foi revertido para rascunho.";
 
         $this->dispatch('toast', message: $message, type: 'success');
+    }
+
+    public function reviewCourse(int $courseId, string $decision): void
+    {
+        abort_unless(auth()->user()?->isAlvoraAdmin(), 403);
+        abort_unless(in_array($decision, [Course::REVIEW_APPROVED, Course::REVIEW_REJECTED], true), 422);
+
+        $course = Course::withoutGlobalScopes()->findOrFail($courseId);
+        abort_unless($course->isIndependent(), 422);
+
+        $course->update([
+            'review_status' => $decision,
+            'status' => $decision === Course::REVIEW_APPROVED ? 'published' : 'draft',
+            'reviewed_by_id' => auth()->id(),
+            'reviewed_at' => now(),
+            'review_notes' => $decision === Course::REVIEW_APPROVED
+                ? 'Aprovado pela Alvora.'
+                : 'Rejeitado na revisão. Ajuste o curso e solicite nova publicação.',
+        ]);
+
+        $this->dispatch('toast', message: $decision === Course::REVIEW_APPROVED
+            ? "Curso '{$course->title}' aprovado e publicado."
+            : "Curso '{$course->title}' rejeitado na revisão.", type: 'success');
     }
 
     public function deleteCourse(int $courseId): void
@@ -134,7 +173,7 @@ class CourseManager extends Component
                     $c->id,
                     $c->title,
                     $c->slug,
-                    $c->company?->name ?? 'Global HQ',
+                    $c->company?->name ?? 'Instrutor independente',
                     $c->category?->name ?? 'Não categorizado',
                     $c->instructor?->name ?? 'N/A',
                     $c->instructor?->email ?? 'N/A',
@@ -182,8 +221,14 @@ class CourseManager extends Component
             });
         }
 
-        if ($this->companyFilter !== 'all') {
+        if ($this->companyFilter === 'independent') {
+            $query->whereNull('company_id')->where('ownership_type', Course::OWNERSHIP_INDEPENDENT);
+        } elseif ($this->companyFilter !== 'all') {
             $query->where('company_id', $this->companyFilter);
+        }
+
+        if ($this->reviewFilter !== 'all') {
+            $query->where('review_status', $this->reviewFilter);
         }
 
         if ($this->categoryFilter !== 'all') {

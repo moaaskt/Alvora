@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
@@ -153,13 +154,40 @@ class User extends Authenticatable
         }
 
         if ($companyId === null) {
-            return $this->role === UserRole::INSTRUCTOR;
+            return $this->isApprovedIndependentInstructor();
+        }
+
+        // Compatibilidade B2B: instrutor corporativo legado tem a empresa
+        // primária em users.company_id, mesmo sem pivot contextual.
+        if ($this->role === UserRole::INSTRUCTOR
+            && $this->is_active !== false
+            && (int) $this->company_id === $companyId) {
+            return true;
         }
 
         return $this->companies()
             ->where('companies.id', $companyId)
             ->wherePivot('role', 'instructor')
             ->wherePivot('status', 'active')
+            ->exists();
+    }
+
+    public function instructorProfile(): HasOne
+    {
+        return $this->hasOne(InstructorProfile::class);
+    }
+
+    public function isApprovedIndependentInstructor(): bool
+    {
+        return $this->role === UserRole::INSTRUCTOR
+            && $this->is_active !== false
+            && $this->instructorProfile()->where('onboarding_status', InstructorProfile::STATUS_APPROVED)->exists();
+    }
+
+    public function hasPendingIndependentInstructorProfile(): bool
+    {
+        return $this->instructorProfile()
+            ->whereIn('onboarding_status', [InstructorProfile::STATUS_PENDING, InstructorProfile::STATUS_REJECTED, InstructorProfile::STATUS_SUSPENDED])
             ->exists();
     }
 
@@ -276,7 +304,7 @@ class User extends Authenticatable
     /**
      * Latest calculated risk score for user (relation).
      */
-    public function latestRiskScore(): \Illuminate\Database\Eloquent\Relations\HasOne
+    public function latestRiskScore(): HasOne
     {
         return $this->hasOne(RiskScore::class)->latestOfMany('calculated_at');
     }

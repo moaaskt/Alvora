@@ -20,7 +20,9 @@ trait BelongsToTenant
             if (Auth::hasUser()) {
                 $user = Auth::user();
                 if (method_exists($user, 'isAlvoraAdmin') && !$user->isAlvoraAdmin()) {
-                    if (empty($model->company_id) && !empty($user->company_id)) {
+                    // company_id explicitamente nulo é o contexto independente;
+                    // só preenchemos quando o atributo nem foi informado.
+                    if (!array_key_exists('company_id', $model->getAttributes()) && !empty($user->company_id)) {
                         $model->company_id = $user->company_id;
                     }
                 }

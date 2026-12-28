@@ -41,7 +41,7 @@ class CourseEditorFixTest extends TestCase
         $this->assertEquals($instructor->id, $course->instructor_id);
     }
 
-    public function test_superadmin_without_company_can_create_new_course_with_company_fallback(): void
+    public function test_superadmin_without_company_creates_independent_course_without_arbitrary_company_fallback(): void
     {
         $company = Company::first() ?? Company::create(['name' => 'Empresa Default', 'status' => 'active']);
         $admin = User::create([
@@ -63,7 +63,8 @@ class CourseEditorFixTest extends TestCase
 
         $course = Course::where('title', $title)->first();
         $this->assertNotNull($course);
-        $this->assertEquals($company->id, $course->company_id);
+        $this->assertNull($course->company_id);
+        $this->assertTrue($course->isIndependent());
     }
 
     public function test_instructor_course_editor_screen_renders_stitch_layout_faithfully(): void

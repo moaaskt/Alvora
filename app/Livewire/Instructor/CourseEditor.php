@@ -3,7 +3,6 @@
 namespace App\Livewire\Instructor;
 
 use App\Models\Category;
-use App\Models\Company;
 use App\Models\Course;
 use App\Models\Quiz;
 use App\Models\User;
@@ -23,6 +22,9 @@ class CourseEditor extends Component
     public string $status = 'draft';
     public ?int $instructor_id = null;
     public ?int $category_id = null;
+    public string $ownership_context = 'corporate';
+    public string $price = '0,00';
+    public string $review_status = 'not_required';
     public string $activeTab = 'basic'; // 'basic' | 'quizzes' | 'publish'
 
     protected $queryString = [
@@ -39,6 +41,8 @@ class CourseEditor extends Component
             'status' => 'required|in:draft,published,archived',
             'instructor_id' => 'required|exists:users,id',
             'category_id' => 'nullable|exists:categories,id',
+            'ownership_context' => 'required|in:corporate,independent',
+            'price' => 'nullable|string|max:30',
         ];
     }
 
@@ -62,6 +66,7 @@ class CourseEditor extends Component
         $this->activeTab = in_array($requestedTab, ['basic', 'quizzes', 'publish']) ? $requestedTab : 'basic';
 
         if ($course && $course->exists) {
+            $this->authorize('update', $course);
             $this->courseId = $course->id;
             $this->title = $course->title;
             $this->slug = $course->slug;
@@ -70,8 +75,16 @@ class CourseEditor extends Component
             $this->status = $course->status;
             $this->instructor_id = $course->instructor_id;
             $this->category_id = $course->category_id;
+            $this->ownership_context = $course->isIndependent() ? 'independent' : 'corporate';
+            $this->price = number_format(($course->price_cents ?? 0) / 100, 2, ',', '.');
+            $this->review_status = $course->review_status ?? 'not_required';
         } else {
-            $this->instructor_id = Auth::id() ?: User::whereIn('role', ['instructor', 'company_admin', 'admin_alvora'])->value('id');
+            $this->instructor_id = Auth::id();
+            $this->ownership_context = (Auth::user()?->isAlvoraAdmin() && !Auth::user()?->company_id)
+                || (Auth::user()?->isApprovedIndependentInstructor()
+                    && !(Auth::user()?->company_id && Auth::user()?->canTeachInContext(Auth::user()->company_id)))
+                ? 'independent'
+                : 'corporate';
             // Categoria padrão opcional (primeira de desenvolvimento ou vazia)
             $this->category_id = Category::value('id');
         }
@@ -104,16 +117,42 @@ class CourseEditor extends Component
         }
 
         $user = Auth::user();
-        $companyId = $user?->company_id;
+        $existingCourse = $this->courseId ? Course::findOrFail($this->courseId) : null;
 
-        if (!$companyId) {
-            if (!empty($validated['instructor_id'])) {
-                $instructorUser = User::find($validated['instructor_id']);
-                $companyId = $instructorUser?->company_id;
+        if ($existingCourse) {
+            $this->authorize('update', $existingCourse);
+            // O contexto de um curso existente nunca muda pelo editor.
+            $this->ownership_context = $existingCourse->isIndependent() ? 'independent' : 'corporate';
+        }
+
+        $isIndependent = $this->ownership_context === 'independent';
+        $companyId = $isIndependent ? null : $user?->company_id;
+
+        if (!$user?->isAlvoraAdmin()) {
+            if ($isIndependent) {
+                if (!$user?->isApprovedIndependentInstructor()) {
+                    throw ValidationException::withMessages([
+                        'ownership_context' => 'Seu perfil de instrutor independente ainda não está aprovado.',
+                    ]);
+                }
+                // Curso independente é sempre do próprio autor.
+                $validated['instructor_id'] = $user->id;
+            } elseif (!$companyId || !$user->canTeachInContext($companyId)) {
+                throw ValidationException::withMessages([
+                    'ownership_context' => 'Você não tem permissão de instrutor no contexto corporativo ativo.',
+                ]);
             }
-            if (!$companyId) {
-                $companyId = Company::first()?->id ?? 1;
-            }
+        }
+
+        if ($isIndependent && $user?->isAlvoraAdmin() && empty($validated['instructor_id'])) {
+            $validated['instructor_id'] = $user->id;
+        }
+
+        $priceCents = $isIndependent ? $this->parsePriceToCents($validated['price'] ?? '0') : 0;
+        $commissionRateBps = null;
+        if ($isIndependent) {
+            $author = User::with('instructorProfile')->find($validated['instructor_id']);
+            $commissionRateBps = $author?->instructorProfile?->commission_rate_bps ?? 3000;
         }
 
         // Auto-generate slug if empty
@@ -121,10 +160,10 @@ class CourseEditor extends Component
             $validated['slug'] = Str::slug($validated['title']);
         }
 
-        // Ensure unique slug per tenant
+        // Ensure unique slug in the selected ownership context.
         $slugExists = Course::withoutGlobalScopes()
             ->where('slug', $validated['slug'])
-            ->when($companyId, fn ($q) => $q->where('company_id', $companyId))
+            ->when($companyId, fn ($q) => $q->where('company_id', $companyId), fn ($q) => $q->whereNull('company_id'))
             ->when($this->courseId, fn ($q) => $q->where('id', '!=', $this->courseId))
             ->exists();
 
@@ -134,30 +173,71 @@ class CourseEditor extends Component
 
         $sanitizedDescription = HtmlSanitizer::clean($validated['description'] ?? null);
 
-        if ($this->courseId) {
-            $course = Course::findOrFail($this->courseId);
+        if ($existingCourse) {
+            $course = $existingCourse;
+            $requestedStatus = $validated['status'];
+            $reviewStatus = $course->review_status ?? ($isIndependent ? Course::REVIEW_PENDING : Course::REVIEW_NOT_REQUIRED);
+            $status = $requestedStatus;
+
+            if ($isIndependent && !$user?->isAlvoraAdmin()) {
+                $commerciallyChanged = $course->title !== $validated['title']
+                    || $course->slug !== $validated['slug']
+                    || (int) $course->price_cents !== $priceCents
+                    || (int) ($course->category_id ?? 0) !== (int) ($validated['category_id'] ?? 0);
+
+                if ($requestedStatus === 'published') {
+                    if ($reviewStatus !== Course::REVIEW_APPROVED || $commerciallyChanged) {
+                        $status = 'draft';
+                        $reviewStatus = Course::REVIEW_PENDING;
+                    }
+                } elseif ($commerciallyChanged && $reviewStatus === Course::REVIEW_APPROVED) {
+                    $reviewStatus = Course::REVIEW_PENDING;
+                    if ($course->status === 'published') {
+                        $status = 'draft';
+                    }
+                }
+            }
+
             $course->update([
                 'title' => $validated['title'],
                 'slug' => $validated['slug'],
                 'description' => $sanitizedDescription ?: null,
                 'thumbnail' => $validated['thumbnail'] ?: null,
-                'status' => $validated['status'],
+                'status' => $status,
                 'instructor_id' => $validated['instructor_id'],
                 'category_id' => $validated['category_id'] ?: null,
+                'price_cents' => $priceCents,
+                'currency' => 'BRL',
+                'commission_rate_bps' => $commissionRateBps,
+                'review_status' => $reviewStatus,
             ]);
 
-            $this->dispatch('toast', message: 'Informações do curso atualizadas com sucesso!', type: 'success');
+            $this->status = $status;
+            $this->review_status = $reviewStatus;
+            $message = $isIndependent && $requestedStatus === 'published' && $status !== 'published'
+                ? 'Curso enviado para revisão da Alvora. Ele será publicado após a aprovação.'
+                : 'Informações do curso atualizadas com sucesso!';
+            $this->dispatch('toast', message: $message, type: 'success');
             return null;
         } else {
+            $requestedStatus = $validated['status'];
+            $status = $isIndependent && !$user?->isAlvoraAdmin() ? 'draft' : $requestedStatus;
             $course = Course::create([
                 'company_id' => $companyId,
+                'ownership_type' => $isIndependent ? Course::OWNERSHIP_INDEPENDENT : Course::OWNERSHIP_CORPORATE,
                 'title' => $validated['title'],
                 'slug' => $validated['slug'],
                 'description' => $sanitizedDescription ?: null,
                 'thumbnail' => $validated['thumbnail'] ?: null,
-                'status' => $validated['status'],
+                'status' => $status,
                 'instructor_id' => $validated['instructor_id'],
                 'category_id' => $validated['category_id'] ?: null,
+                'price_cents' => $priceCents,
+                'currency' => 'BRL',
+                'commission_rate_bps' => $commissionRateBps,
+                'review_status' => $isIndependent
+                    ? ($requestedStatus === 'published' ? Course::REVIEW_PENDING : Course::REVIEW_PENDING)
+                    : Course::REVIEW_NOT_REQUIRED,
             ]);
 
             $this->dispatch('toast', message: 'Curso criado com sucesso! Agora adicione os módulos e aulas.', type: 'success');
@@ -172,6 +252,8 @@ class CourseEditor extends Component
             return;
         }
 
+        $course = Course::findOrFail($this->courseId);
+        $this->authorize('update', $course);
         $quiz = Quiz::where('course_id', $this->courseId)->findOrFail($quizId);
         $title = $quiz->title;
         $quiz->delete();
@@ -179,14 +261,41 @@ class CourseEditor extends Component
         $this->dispatch('toast', message: "Avaliação '{$title}' removida com sucesso.", type: 'info');
     }
 
+    private function parsePriceToCents(?string $price): int
+    {
+        $normalized = trim((string) $price);
+        $normalized = str_replace(['R$', ' '], '', $normalized);
+
+        if ($normalized === '') {
+            return 0;
+        }
+
+        if (str_contains($normalized, ',')) {
+            $normalized = str_replace('.', '', $normalized);
+            $normalized = str_replace(',', '.', $normalized);
+        }
+
+        if (!is_numeric($normalized) || (float) $normalized < 0) {
+            throw ValidationException::withMessages([
+                'price' => 'Informe um preço válido, por exemplo 149,90.',
+            ]);
+        }
+
+        return (int) round(((float) $normalized) * 100);
+    }
+
     public function render()
     {
         $user = Auth::user();
-        $instructors = User::where(function ($q) {
-            $q->where('role', 'instructor')
-              ->orWhere('role', 'company_admin')
-              ->orWhere('role', 'admin_alvora');
-        })->get();
+        if ($user?->isAlvoraAdmin()) {
+            $instructors = User::whereIn('role', ['instructor', 'company_admin', 'admin_alvora'])->get();
+        } elseif ($this->ownership_context === 'independent') {
+            $instructors = collect([$user]);
+        } else {
+            $instructors = User::where('company_id', $user?->company_id)
+                ->whereIn('role', ['instructor', 'company_admin'])
+                ->get();
+        }
 
         if ($instructors->isEmpty()) {
             $instructors = collect([$user]);
@@ -207,6 +316,9 @@ class CourseEditor extends Component
             'instructors' => $instructors,
             'categories' => $categories,
             'course' => $course,
+            'canTeachCorporate' => (bool) ($user?->company_id && $user->canTeachInContext($user->company_id)),
+            'canTeachIndependent' => (bool) $user?->isApprovedIndependentInstructor(),
+            'companyName' => $user?->company?->name,
         ])->layout($layout, [
             'title' => ($this->courseId ? 'Atualizar: ' . $this->title : 'Criar Novo Treinamento') . ' — ALVORA',
             'breadcrumb' => $this->courseId ? 'Atualizar Curso' : 'Novo Curso',

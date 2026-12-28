@@ -30,6 +30,12 @@ class QuizEditor extends Component
     public function mount(?Course $course = null, ?Quiz $quiz = null): void
     {
         if ($quiz && $quiz->exists) {
+            $quizCourse = $quiz->course;
+            abort_unless($quizCourse, 404);
+            if ($course && $course->exists && $course->id !== $quizCourse->id) {
+                abort(404);
+            }
+            $this->authorize('update', $quizCourse);
             $this->quiz = $quiz;
             $this->course = ($course && $course->exists) ? $course : $quiz->course;
             $this->title = $quiz->title;
@@ -51,7 +57,9 @@ class QuizEditor extends Component
                 ];
             })->toArray();
         } else {
-            $this->course = $course ?? ($quiz?->course ?? new Course());
+            abort_unless($course && $course->exists, 404);
+            $this->authorize('update', $course);
+            $this->course = $course;
             // Template default com 1 pergunta e 2 opções
             $this->questions = [
                 [
@@ -147,11 +155,15 @@ class QuizEditor extends Component
             'questions.*.options.*.option_text.required' => 'O texto da alternativa não pode ficar em branco.',
         ]);
 
-        $user = Auth::user();
+        $this->authorize('update', $this->course);
 
-        DB::transaction(function () use ($user) {
+        if ($this->module_id) {
+            abort_unless($this->course->modules()->whereKey($this->module_id)->exists(), 404);
+        }
+
+        DB::transaction(function () {
             $quiz = $this->quiz ?? new Quiz();
-            $quiz->company_id = $user->company_id;
+            $quiz->company_id = $this->course->company_id;
             $quiz->course_id = $this->course->id;
             $quiz->module_id = $this->module_id;
             $quiz->title = $this->title;
@@ -161,15 +173,15 @@ class QuizEditor extends Component
             // Sincronizar perguntas
             $existingQuestionIds = [];
             foreach ($this->questions as $order => $qData) {
-                $question = isset($qData['id'])
-                    ? QuizQuestion::find($qData['id'])
+                $question = isset($qData['id']) && $quiz->exists
+                    ? $quiz->questions()->find($qData['id'])
                     : new QuizQuestion();
 
                 if (!$question) {
                     $question = new QuizQuestion();
                 }
 
-                $question->company_id = $user->company_id;
+                $question->company_id = $this->course->company_id;
                 $question->quiz_id = $quiz->id;
                 $question->question_text = $qData['question_text'];
                 $question->explanation = $qData['explanation'] ?? null;
@@ -181,8 +193,8 @@ class QuizEditor extends Component
                 // Sincronizar opções
                 $existingOptionIds = [];
                 foreach ($qData['options'] as $oData) {
-                    $option = isset($oData['id'])
-                        ? QuizOption::find($oData['id'])
+                    $option = isset($oData['id']) && $question->exists
+                        ? $question->options()->find($oData['id'])
                         : new QuizOption();
 
                     if (!$option) {

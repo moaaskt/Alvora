@@ -39,8 +39,17 @@ class CurriculumBuilder extends Component
             return redirect()->route('admin.courses.curriculum', $course);
         }
 
+        $this->authorize('update', $course);
         $this->courseId = $course->id;
         return null;
+    }
+
+    private function authorizedCourse(): Course
+    {
+        $course = Course::findOrFail($this->courseId);
+        $this->authorize('update', $course);
+
+        return $course;
     }
 
     public function addModule(): void
@@ -51,7 +60,7 @@ class CurriculumBuilder extends Component
             'newModuleTitle.required' => 'O título do módulo é obrigatório.',
         ]);
 
-        $course = Course::findOrFail($this->courseId);
+        $course = $this->authorizedCourse();
         $maxOrder = $course->modules()->max('order') ?? 0;
 
         Module::create([
@@ -68,6 +77,7 @@ class CurriculumBuilder extends Component
 
     public function deleteModule(int $moduleId): void
     {
+        $this->authorizedCourse();
         $module = Module::where('course_id', $this->courseId)->findOrFail($moduleId);
         $title = $module->title;
         $module->delete();
@@ -77,6 +87,7 @@ class CurriculumBuilder extends Component
 
     public function moveModule(int $moduleId, string $direction): void
     {
+        $this->authorizedCourse();
         $modules = Module::where('course_id', $this->courseId)->orderBy('order')->get();
         $index = $modules->search(fn ($m) => $m->id === $moduleId);
 
@@ -111,6 +122,7 @@ class CurriculumBuilder extends Component
 
     public function addLesson(): void
     {
+        $this->authorizedCourse();
         $this->validate([
             'targetModuleId' => 'required|exists:modules,id',
             'newLessonTitle' => 'required|string|min:2|max:255',
@@ -121,7 +133,7 @@ class CurriculumBuilder extends Component
             'newLessonVideoUrl.url' => 'Informe uma URL de vídeo válida.',
         ]);
 
-        $module = Module::findOrFail($this->targetModuleId);
+        $module = Module::where('course_id', $this->courseId)->findOrFail($this->targetModuleId);
         $maxOrder = $module->lessons()->max('order') ?? 0;
 
         Lesson::create([
@@ -142,6 +154,7 @@ class CurriculumBuilder extends Component
 
     public function deleteLesson(int $lessonId): void
     {
+        $this->authorizedCourse();
         $lesson = Lesson::where('course_id', $this->courseId)->findOrFail($lessonId);
         $title = $lesson->title;
         $lesson->delete();
@@ -151,7 +164,8 @@ class CurriculumBuilder extends Component
 
     public function moveLesson(int $lessonId, string $direction): void
     {
-        $lesson = Lesson::findOrFail($lessonId);
+        $this->authorizedCourse();
+        $lesson = Lesson::where('course_id', $this->courseId)->findOrFail($lessonId);
         $lessons = Lesson::where('module_id', $lesson->module_id)->orderBy('order')->get();
         $index = $lessons->search(fn ($l) => $l->id === $lessonId);
 
@@ -186,6 +200,7 @@ class CurriculumBuilder extends Component
 
     public function addAttachment(): void
     {
+        $this->authorizedCourse();
         $this->validate([
             'targetLessonId' => 'required|exists:lessons,id',
             'attachmentTitle' => 'required|string|min:2|max:255',
@@ -195,7 +210,7 @@ class CurriculumBuilder extends Component
             'attachmentUrl.required' => 'Informe a URL do arquivo ou material.',
         ]);
 
-        $lesson = Lesson::findOrFail($this->targetLessonId);
+        $lesson = Lesson::where('course_id', $this->courseId)->findOrFail($this->targetLessonId);
 
         LessonAttachment::create([
             'lesson_id' => $lesson->id,
@@ -211,7 +226,8 @@ class CurriculumBuilder extends Component
 
     public function deleteAttachment(int $attachmentId): void
     {
-        $attachment = LessonAttachment::findOrFail($attachmentId);
+        $this->authorizedCourse();
+        $attachment = LessonAttachment::whereHas('lesson', fn ($q) => $q->where('course_id', $this->courseId))->findOrFail($attachmentId);
         $attachment->delete();
 
         $this->dispatch('toast', message: 'Material anexo removido.', type: 'info');
@@ -219,6 +235,7 @@ class CurriculumBuilder extends Component
 
     public function deleteQuiz(int $quizId): void
     {
+        $this->authorizedCourse();
         $quiz = \App\Models\Quiz::where('course_id', $this->courseId)->findOrFail($quizId);
         $title = $quiz->title;
         $quiz->delete();

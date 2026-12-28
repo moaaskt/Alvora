@@ -110,7 +110,14 @@ Route::middleware(['auth', 'subscription.active'])->group(function () {
 
         $coursesQuery = \App\Models\Course::query();
         if (!$isGlobalAdmin) {
-            $coursesQuery->where('company_id', $companyId);
+            if ($companyId) {
+                $coursesQuery->where('company_id', $companyId);
+            } else {
+                // Instrutor independente: apenas os próprios cursos, nunca
+                // todos os cursos sem empresa nem dados de tenants.
+                $coursesQuery->whereNull('company_id')
+                    ->where('instructor_id', $user->id);
+            }
         }
 
         $courses = $coursesQuery
@@ -127,7 +134,12 @@ Route::middleware(['auth', 'subscription.active'])->group(function () {
 
         $studentsQuery = \App\Models\User::where('role', \App\Enums\UserRole::STUDENT);
         if (!$isGlobalAdmin) {
-            $studentsQuery->where('company_id', $companyId);
+            if ($companyId) {
+                $studentsQuery->where('company_id', $companyId);
+            } else {
+                // Alunos B2C/matrículas independentes são Fase 10.
+                $studentsQuery->whereRaw('1 = 0');
+            }
         }
 
         $students = $studentsQuery
@@ -145,7 +157,11 @@ Route::middleware(['auth', 'subscription.active'])->group(function () {
 
         $interventionsQuery = \App\Models\AiIntervention::query();
         if (!$isGlobalAdmin) {
-            $interventionsQuery->where('company_id', $companyId);
+            if ($companyId) {
+                $interventionsQuery->where('company_id', $companyId);
+            } else {
+                $interventionsQuery->whereRaw('1 = 0');
+            }
         }
 
         $recentInterventions = (clone $interventionsQuery)
