@@ -155,9 +155,9 @@
     <x-instructor.sidebar />
 
     <!-- Main Canvas Area -->
-    <div class="pl-72">
+    <div class="lg:pl-72">
         <!-- Top Bar Header -->
-        <header class="fixed top-0 left-72 right-0 h-16 bg-surface-container-lowest/80 backdrop-blur-xl z-40 px-space-xl flex items-center justify-between shadow-[0_1px_8px_rgba(0,0,0,0.04)] border-b border-slate-200/60">
+        <header class="fixed top-0 left-0 lg:left-72 right-0 h-16 bg-surface-container-lowest/80 backdrop-blur-xl z-40 px-4 sm:px-6 xl:px-8 flex items-center justify-between gap-3 shadow-[0_1px_8px_rgba(0,0,0,0.04)] border-b border-slate-200/60">
             <div class="flex items-center gap-space-sm">
                 <nav class="flex items-center gap-1.5 font-label-md text-label-md text-on-surface-variant">
                     <a class="hover:text-on-surface transition-colors" href="{{ route('dashboard') }}">Home</a>
@@ -207,7 +207,7 @@
                             <span class="text-xs font-semibold text-slate-800 leading-tight group-hover:text-primary transition-colors" x-text="name">
                                 {{ auth()->user()->name ?? 'Instrutor' }}
                             </span>
-                            <span class="text-[11px] text-slate-500">{{ auth()->user()->company?->name ?? 'Acme Corp' }}</span>
+                            <span class="text-[11px] text-slate-500">{{ auth()->user()->company?->name ?? (auth()->user()->instructorProfile?->headline ?: 'Instrutor independente') }}</span>
                         </div>
                         <svg class="w-3 h-3 text-slate-400 group-hover:text-slate-600 transition-transform rotate-90" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path d="m8.25 4.5 7.5 7.5-7.5 7.5" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path>
@@ -260,6 +260,16 @@
 
         <!-- Main View Content -->
         <main class="w-full pt-16 bg-[#f8fafc] min-h-screen">
+            <nav class="lg:hidden flex gap-2 overflow-x-auto px-4 py-3 bg-white border-b border-slate-200/70" aria-label="Navegação do instrutor">
+                <a href="{{ route('dashboard') }}" class="shrink-0 rounded-full border border-slate-200 px-3.5 py-1.5 text-xs font-semibold text-slate-700">Painel</a>
+                @if(auth()->user()?->isAlvoraAdmin() || auth()->user()?->canTeachInContext(auth()->user()?->company_id) || auth()->user()?->isApprovedIndependentInstructor())
+                    <a href="{{ route('instructor.courses.index') }}" class="shrink-0 rounded-full border border-slate-200 px-3.5 py-1.5 text-xs font-semibold text-slate-700">Meus cursos</a>
+                    <a href="{{ route('instructor.courses.create') }}" class="shrink-0 rounded-full bg-blue-600 px-3.5 py-1.5 text-xs font-semibold text-white">Novo curso</a>
+                @endif
+                @if(auth()->user()?->company_id && auth()->user()?->canManageCompany(auth()->user()->company_id))
+                    <a href="{{ route('company.situation-room') }}" class="shrink-0 rounded-full border border-slate-200 px-3.5 py-1.5 text-xs font-semibold text-slate-700">Sala de Situação</a>
+                @endif
+            </nav>
             {{ $slot }}
         </main>
     </div>

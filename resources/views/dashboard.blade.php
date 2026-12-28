@@ -157,9 +157,9 @@
 
 
     <!-- Main Content Area: Offset by w-72 -->
-    <div class="pl-72 min-h-screen flex flex-col justify-between">
+    <div class="lg:pl-72 min-h-screen flex flex-col justify-between">
         <!-- Top Fixed Bar: Breadcrumbs & User Profile -->
-        <header class="fixed top-0 left-72 right-0 h-16 bg-surface-container-lowest/80 backdrop-blur-xl z-40 px-space-xl flex items-center justify-between shadow-[0_1px_8px_rgba(0,0,0,0.04)] border-b border-slate-200/60">
+        <header class="fixed top-0 left-0 lg:left-72 right-0 h-16 bg-surface-container-lowest/80 backdrop-blur-xl z-40 px-4 sm:px-6 xl:px-8 flex items-center justify-between shadow-[0_1px_8px_rgba(0,0,0,0.04)] border-b border-slate-200/60">
             <!-- Breadcrumbs -->
             <div class="flex items-center gap-space-sm">
                 <nav class="flex items-center gap-1.5 font-label-md text-label-md text-on-surface-variant">
@@ -234,7 +234,7 @@
 
         <!-- Canvas Body -->
         <main class="w-full pt-16 bg-surface min-h-screen">
-            <div class="max-w-7xl mx-auto px-space-xl py-space-xl">
+            <div class="max-w-7xl mx-auto px-4 py-6 sm:px-6 lg:px-8">
                 <div class="flex flex-col w-full">
 
                     <!-- Top Anchor Section: Page Header (shadcn Pattern) -->
@@ -246,7 +246,7 @@
                                 </h1>
                             </div>
                             <p class="font-body-md text-body-md text-secondary" style="color: rgb(51, 65, 85); font-weight: 450;">
-                                @if(auth()->user()?->isAlvoraAdmin())Visão consolidada da plataforma ALVORA. Monitore métricas globais, cursos e indicadores de evasão de todos os clientes corporativos.@else Gerencie os cursos da empresa <strong class="text-on-surface">{{ $company?->name ?? 'corporativa' }}</strong>, monitore o Score Preditivo de Evasão e utilize IA para construir ementas.@endif
+                                @if(auth()->user()?->isAlvoraAdmin())Visão consolidada da plataforma ALVORA. Monitore métricas globais, cursos e indicadores de evasão de todos os clientes corporativos.@elseif(auth()->user()?->instructorProfile)Gerencie seus cursos independentes, acompanhe a revisão de publicação e construa suas ementas.@else Gerencie os cursos da empresa <strong class="text-on-surface">{{ $company?->name ?? 'corporativa' }}</strong>, monitore o Score Preditivo de Evasão e utilize IA para construir ementas.@endif
                             </p>
                         </div>
 
@@ -259,14 +259,39 @@
                                 <span>Gerador de Ementa com IA</span>
                             </button>
 
+                            @if(auth()->user()?->isAlvoraAdmin() || auth()->user()?->canTeachInContext(auth()->user()?->company_id) || auth()->user()?->isApprovedIndependentInstructor())
                             <a href="{{ route('instructor.courses.create') }}" class="inline-flex items-center justify-center gap-2 h-10 px-4 rounded-lg bg-primary-container hover:bg-primary text-on-primary transition-colors font-label-md text-label-md shadow-sm font-semibold active:scale-[0.98]">
                                 <svg class="w-4 h-4 shrink-0 stroke-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"></path>
                                 </svg>
                                 <span>Criar Novo Curso</span>
                             </a>
+                            @endif
                         </div>
                     </div>
+
+                    @if(auth()->user()->instructorProfile)
+                        @php $profile = auth()->user()->instructorProfile; @endphp
+                        <section class="mb-space-xl rounded-2xl border {{ $profile->onboarding_status === 'approved' ? 'border-emerald-200 bg-emerald-50' : ($profile->onboarding_status === 'pending' ? 'border-amber-200 bg-amber-50' : 'border-rose-200 bg-rose-50') }} p-5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                            <div class="min-w-0">
+                                <p class="text-xs font-bold uppercase tracking-wider {{ $profile->onboarding_status === 'approved' ? 'text-emerald-700' : ($profile->onboarding_status === 'pending' ? 'text-amber-700' : 'text-rose-700') }}">Instrutor independente</p>
+                                <h2 class="mt-1 text-lg font-bold text-slate-900">{{ match($profile->onboarding_status) { 'approved' => 'Perfil aprovado', 'pending' => 'Perfil em análise', 'rejected' => 'Perfil rejeitado', default => 'Perfil suspenso' } }}</h2>
+                                <p class="mt-1 text-sm text-slate-600">
+                                    @if($profile->onboarding_status === 'approved')
+                                        Você pode criar cursos próprios, definir preço e solicitar publicação após revisão da Alvora.
+                                    @elseif($profile->onboarding_status === 'pending')
+                                        A Alvora está analisando sua solicitação. A criação de cursos independentes libera após a aprovação.
+                                    @else
+                                        A criação de cursos independentes está indisponível neste status. Fale com a Alvora para revisar seu perfil.
+                                    @endif
+                                </p>
+                                @if($profile->review_notes)<p class="mt-2 text-xs text-slate-500">{{ $profile->review_notes }}</p>@endif
+                            </div>
+                            @if($profile->onboarding_status === 'approved')
+                                <a href="{{ route('instructor.courses.create') }}" class="shrink-0 inline-flex justify-center rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700">Criar curso independente</a>
+                            @endif
+                        </section>
+                    @endif
 
                     <!-- KPI Cards Grid (4 columns com dados 100% REAIS da empresa) -->
                     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-space-md mb-space-xl">
@@ -316,11 +341,11 @@
                                         {{ number_format($totalStudents ?? 0, 0, ',', '.') }}
                                     </span>
                                     <span class="font-label-sm text-label-sm text-tertiary-container font-semibold">
-                                        @if($company && $company->max_users){{ round((($totalStudents ?? 0) / $company->max_users) * 100) }}% licenças @elseif($company)Acesso Total @else Global (Todos os Clientes) @endif
+                                        @if($company && $company->max_users){{ round((($totalStudents ?? 0) / $company->max_users) * 100) }}% licenças @elseif($company)Acesso Total @elseif(auth()->user()?->instructorProfile)Alunos dos seus cursos @else Global (Todos os Clientes) @endif
                                     </span>
                                 </div>
                                 <p class="font-label-sm text-label-sm text-secondary">
-                                    @if($company)Plano <strong class="text-on-surface capitalize">{{ $company->plan ?? 'Corporativo' }}</strong> ({{ $company->max_users ? $company->max_users . ' vagas contratadas' : 'Vagas Ilimitadas' }})@else Ambiente <strong class="text-on-surface">Super Admin</strong> (Gestão multi-tenant)@endif
+                                    @if($company)Plano <strong class="text-on-surface capitalize">{{ $company->plan ?? 'Corporativo' }}</strong> ({{ $company->max_users ? $company->max_users . ' vagas contratadas' : 'Vagas Ilimitadas' }})@elseif(auth()->user()?->instructorProfile)Matrículas independentes entram na Fase 10 @else Ambiente <strong class="text-on-surface">Super Admin</strong> (Gestão multi-tenant)@endif
                                 </p>
                             </div>
                         </div>
@@ -513,7 +538,7 @@
                                             </div>
                                             <div class="absolute bottom-3 left-3 right-3 text-on-primary">
                                                 <span class="font-label-sm text-label-sm uppercase tracking-wider text-surface-variant font-semibold">
-                                                    {{ $course->company?->name ?? $company?->name ?? 'Corporativo' }}
+                                                    {{ $course->company?->name ?? ($course->isIndependent() ? 'Instrutor independente' : ($company?->name ?? 'Corporativo')) }}
                                                 </span>
                                                 <p class="course-title font-headline-sm text-headline-sm text-on-primary font-semibold leading-tight mt-0.5 truncate" style="font-family: &quot;Geist Variable&quot;, sans-serif; font-weight: 700; letter-spacing: -0.02em;">
                                                     {{ $course->title }}
