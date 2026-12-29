@@ -148,6 +148,24 @@ class Course extends Model
         return $this->belongsTo(User::class, 'reviewed_by_id');
     }
 
+    /** Curso independente à venda no catálogo público. */
+    public function isSellable(): bool
+    {
+        return $this->isIndependent()
+            && $this->status === 'published'
+            && $this->review_status === self::REVIEW_APPROVED;
+    }
+
+    public function isFree(): bool
+    {
+        return (int) $this->price_cents === 0;
+    }
+
+    public function orders(): HasMany
+    {
+        return $this->hasMany(CourseOrder::class);
+    }
+
     public function formattedPrice(): string
     {
         if ((int) $this->price_cents === 0) {

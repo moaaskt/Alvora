@@ -2,12 +2,15 @@
 
 use App\Http\Controllers\BillingReturnController;
 use App\Http\Controllers\CertificateController;
+use App\Http\Controllers\CourseCheckoutController;
+use App\Http\Controllers\PublicCatalogController;
 use App\Http\Controllers\PublicCourseController;
 use App\Livewire\Admin\AdminBilling;
 use App\Livewire\Admin\CategoryManager;
 use App\Livewire\Admin\CourseManager;
 use App\Livewire\Admin\Dashboard as AdminDashboard;
 use App\Livewire\Admin\EnrollmentManager;
+use App\Livewire\Admin\OrderManager;
 use App\Livewire\Admin\UserManager;
 use App\Livewire\Company\CertificateTemplateList;
 use App\Livewire\Company\CompanyBilling;
@@ -17,10 +20,12 @@ use App\Livewire\Instructor\CourseEditor;
 use App\Livewire\Instructor\CourseList;
 use App\Livewire\Instructor\CurriculumBuilder;
 use App\Livewire\Instructor\QuizEditor;
+use App\Livewire\Instructor\Sales as InstructorSales;
 use App\Livewire\Student\Dashboard as StudentDashboard;
 use App\Livewire\Student\LessonPlayer;
 use App\Livewire\Student\Catalog as StudentCatalog;
 use App\Livewire\Student\QuizRunner;
+use App\Livewire\Student\Purchases as StudentPurchases;
 use App\Livewire\Student\Tracks as StudentTracks;
 use Illuminate\Support\Facades\Route;
 
@@ -78,7 +83,11 @@ Route::get('/', function () {
     ]);
 })->name('home');
 
-// Detalhes Públicos do Treinamento Corporativo (Sem exigência de login)
+// Catálogo público B2C: cursos de instrutores independentes à venda
+Route::get('/catalogo', [PublicCatalogController::class, 'index'])->name('catalog.index');
+Route::get('/instrutores/{slug}', [PublicCatalogController::class, 'instructor'])->name('instructors.public.show');
+
+// Detalhes Públicos do Curso (Sem exigência de login)
 Route::get('/cursos/{slug}', [PublicCourseController::class, 'show'])->name('courses.public.show');
 
 Route::get('/planos', function () {
@@ -195,6 +204,10 @@ Route::middleware(['auth', 'subscription.active'])->group(function () {
     Route::get('/aluno/dashboard', StudentDashboard::class)->name('student.dashboard');
     Route::get('/aluno/trilhas', StudentTracks::class)->name('student.tracks');
     Route::get('/aluno/catalogo', StudentCatalog::class)->name('student.catalog');
+    Route::get('/aluno/compras', StudentPurchases::class)->name('student.purchases');
+    Route::post('/cursos/{slug}/comprar', [CourseCheckoutController::class, 'store'])
+        ->middleware('throttle:20,1')
+        ->name('courses.checkout');
     Route::get('/aluno/cursos/{course:slug}/aulas/{lesson?}', LessonPlayer::class)->name('student.player');
     Route::get('/aluno/cursos/{course:slug}/certificado', [CertificateController::class, 'download'])->name('student.certificate');
     Route::get('/aluno/quizzes/{quiz}', QuizRunner::class)->name('student.quiz');
@@ -233,6 +246,7 @@ Route::middleware(['auth', 'subscription.active'])->group(function () {
         Route::get('/matriculas', EnrollmentManager::class)->name('enrollments.index');
         Route::get('/matriculas/novo', EnrollmentManager::class)->name('enrollments.create');
         Route::get('/faturamento', AdminBilling::class)->name('billing');
+        Route::get('/pedidos', OrderManager::class)->name('orders.index');
         Route::get('/cursos', CourseManager::class)->name('courses.index');
         Route::get('/cursos/novo', CourseEditor::class)->name('courses.create');
         Route::get('/cursos/{course}/editar', CourseEditor::class)->name('courses.edit');
@@ -253,6 +267,7 @@ Route::middleware(['auth', 'subscription.active'])->group(function () {
         Route::get('/cursos/{course}/quizzes/novo', QuizEditor::class)->name('courses.quizzes.create');
         Route::get('/cursos/{course}/quizzes/{quiz}/editar', QuizEditor::class)->name('courses.quizzes.edit');
         Route::get('/quizzes/{quiz}/editar', QuizEditor::class)->name('quizzes.edit');
+        Route::get('/vendas', InstructorSales::class)->name('sales');
     });
 
     // Central de Configurações do Usuário (Navegação interna no Dashboard)

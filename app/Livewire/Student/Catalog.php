@@ -27,6 +27,13 @@ class Catalog extends Component
     #[Url(as: 'ordem')]
     public string $sort = 'recent'; // 'recent' | 'title' | 'duration'
 
+    public function mount()
+    {
+        if (! Auth::user()?->company_id) {
+            return redirect()->route('catalog.index');
+        }
+    }
+
     public function updatingSearch(): void
     {
         $this->resetPage();

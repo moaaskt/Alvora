@@ -3,6 +3,8 @@
 namespace App\Services;
 
 use App\Models\Company;
+use App\Models\Course;
+use App\Models\CourseOrder;
 use App\Models\User;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
@@ -95,6 +97,81 @@ class MercadoPagoService
         }
 
         return $response->json();
+    }
+
+
+    /**
+     * Checkout Pro para compra de curso B2C (Pix e cartão).
+     * O pedido é a fonte da verdade; o webhook confirma antes da matrícula.
+     */
+    public function createCourseCheckoutPreference(CourseOrder $order, Course $course, User $buyer): array
+    {
+        if (empty($this->accessToken)) {
+            throw new \RuntimeException('Pagamentos ainda não configurados na plataforma. Tente novamente mais tarde.');
+        }
+
+        $payload = [
+            'items' => [
+                [
+                    'id' => "course_{$course->id}",
+                    'title' => $course->title,
+                    'description' => 'Acesso vitalício ao curso na Alvora',
+                    'quantity' => 1,
+                    'currency_id' => 'BRL',
+                    'unit_price' => round($order->amount_cents / 100, 2),
+                ],
+            ],
+            'payer' => [
+                'name' => $buyer->name,
+                'email' => $buyer->email,
+            ],
+            'back_urls' => [
+                'success' => route('student.purchases', ['status' => 'sucesso']),
+                'pending' => route('student.purchases', ['status' => 'pendente']),
+                'failure' => route('courses.public.show', $course->slug),
+            ],
+            'auto_return' => 'approved',
+            'external_reference' => $order->external_reference,
+            'notification_url' => url('/api/webhooks/mercadopago'),
+            'statement_descriptor' => 'ALVORA',
+        ];
+
+        $response = Http::withToken($this->accessToken)
+            ->acceptJson()
+            ->post("{$this->baseUrl}/checkout/preferences", $payload);
+
+        if (!$response->successful()) {
+            Log::error('MercadoPago course preference creation failed', [
+                'status' => $response->status(),
+                'order_id' => $order->id,
+            ]);
+            throw new \RuntimeException('Falha ao comunicar com o Mercado Pago: '.($response->json('message') ?? 'Erro inesperado.'));
+        }
+
+        return $response->json();
+    }
+
+    /** Reembolso total de um pagamento aprovado. */
+    public function refundPayment(string $paymentId): array
+    {
+        if (empty($this->accessToken)) {
+            throw new \RuntimeException('Pagamentos ainda não configurados na plataforma.');
+        }
+
+        $response = Http::withToken($this->accessToken)
+            ->acceptJson()
+            ->withHeaders(['X-Idempotency-Key' => 'refund-'.$paymentId])
+            ->post("{$this->baseUrl}/v1/payments/{$paymentId}/refunds", new \stdClass);
+
+        if (!$response->successful()) {
+            Log::error('MercadoPago refund failed', [
+                'status' => $response->status(),
+                'payment_id' => $paymentId,
+            ]);
+            throw new \RuntimeException('Não foi possível processar o reembolso agora. Tente novamente em instantes.');
+        }
+
+        return $response->json() ?? [];
     }
 
     /**

@@ -37,19 +37,45 @@ class LessonPlayer extends Component
         // Eager load modules with lessons, attachments and quizzes
         $this->course = $course->load(['modules.lessons.attachments', 'quizzes']);
 
-        // Find or create enrollment for student
-        $this->enrollment = Enrollment::firstOrCreate(
-            [
-                'company_id' => $user->company_id,
+        // Curso independente (B2C) exige matrícula ativa: compra confirmada
+        // ou matrícula gratuita. Sem auto-matrícula ao abrir o player.
+        // Curso corporativo mantém o comportamento da empresa do aluno.
+        $existing = Enrollment::withoutGlobalScopes()
+            ->where('user_id', $user->id)
+            ->where('course_id', $this->course->id)
+            ->first();
+
+        if ($this->course->isIndependent()) {
+            $isAuthorOrAdmin = $user->isAlvoraAdmin() || (int) $user->id === (int) $this->course->instructor_id;
+
+            if (! $isAuthorOrAdmin && ! ($existing && $existing->hasActiveAccess())) {
+                abort(403, 'Matricule-se neste curso para acessar as aulas.');
+            }
+
+            $this->enrollment = $existing ?? Enrollment::create([
+                'company_id' => null,
                 'user_id' => $user->id,
                 'course_id' => $this->course->id,
-            ],
-            [
                 'status' => 'active',
                 'progress_percent' => 0,
                 'enrolled_at' => now(),
-            ]
-        );
+                'source' => 'free',
+            ]);
+        } else {
+            if (! $user->isAlvoraAdmin() && (int) $user->company_id !== (int) $this->course->company_id) {
+                abort(403);
+            }
+
+            $this->enrollment = $existing ?? Enrollment::create([
+                'company_id' => $this->course->company_id,
+                'user_id' => $user->id,
+                'course_id' => $this->course->id,
+                'status' => 'active',
+                'progress_percent' => 0,
+                'enrolled_at' => now(),
+                'source' => 'corporate',
+            ]);
+        }
 
         // Fetch all ordered lessons of this course
         $orderedLessons = $this->getOrderedLessons();

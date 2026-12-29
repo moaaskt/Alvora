@@ -14,7 +14,7 @@
         <nav aria-label="Navegação Principal" class="hidden md:flex items-center gap-6 lg:gap-8">
             <a href="{{ url('/#diferenciais') }}" class="text-sm font-semibold text-edtech-muted hover:text-edtech-blue transition-colors">Diferenciais</a>
             <a href="{{ url('/#comparativo') }}" class="text-sm font-semibold text-edtech-muted hover:text-edtech-blue transition-colors">Por que Alvora?</a>
-            <a href="{{ url('/#cursos') }}" class="text-sm font-semibold text-edtech-muted hover:text-edtech-blue transition-colors">Programas &amp; Cursos</a>
+            <a href="{{ route('catalog.index') }}" class="text-sm font-semibold text-edtech-muted hover:text-edtech-blue transition-colors">Catálogo de Cursos</a>
             <a href="{{ url('/#docentes') }}" class="text-sm font-semibold text-edtech-muted hover:text-edtech-blue transition-colors">Especialistas</a>
             <a href="{{ url('/planos') }}" class="text-sm font-semibold text-edtech-muted hover:text-edtech-blue transition-colors">Planos B2B</a>
         </nav>
@@ -141,7 +141,7 @@
          style="display: none;">
         <a @click="mobileMenuOpen = false" href="{{ url('/#diferenciais') }}" class="block px-3 py-2.5 rounded-xl text-sm font-semibold text-edtech-text hover:bg-edtech-bg hover:text-edtech-blue">Diferenciais</a>
         <a @click="mobileMenuOpen = false" href="{{ url('/#comparativo') }}" class="block px-3 py-2.5 rounded-xl text-sm font-semibold text-edtech-text hover:bg-edtech-bg hover:text-edtech-blue">Por que Alvora?</a>
-        <a @click="mobileMenuOpen = false" href="{{ url('/#cursos') }}" class="block px-3 py-2.5 rounded-xl text-sm font-semibold text-edtech-text hover:bg-edtech-bg hover:text-edtech-blue">Programas &amp; Cursos</a>
+        <a @click="mobileMenuOpen = false" href="{{ route('catalog.index') }}" class="block px-3 py-2.5 rounded-xl text-sm font-semibold text-edtech-text hover:bg-edtech-bg hover:text-edtech-blue">Catálogo de Cursos</a>
         <a @click="mobileMenuOpen = false" href="{{ url('/#docentes') }}" class="block px-3 py-2.5 rounded-xl text-sm font-semibold text-edtech-text hover:bg-edtech-bg hover:text-edtech-blue">Especialistas</a>
         <a @click="mobileMenuOpen = false" href="{{ url('/planos') }}" class="block px-3 py-2.5 rounded-xl text-sm font-semibold text-edtech-text hover:bg-edtech-bg hover:text-edtech-blue">Planos B2B</a>
         <div class="pt-3 border-t border-edtech-border flex flex-col gap-2.5">

@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Company;
 use App\Models\Invoice;
 use App\Models\Subscription;
+use App\Services\CourseOrderService;
 use App\Services\MercadoPagoService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -14,7 +15,8 @@ use Illuminate\Support\Facades\Log;
 class MercadoPagoWebhookController extends Controller
 {
     public function __construct(
-        protected MercadoPagoService $mercadoPagoService
+        protected MercadoPagoService $mercadoPagoService,
+        protected CourseOrderService $courseOrderService
     ) {}
 
     /**
@@ -64,6 +66,12 @@ class MercadoPagoWebhookController extends Controller
 
         if (!$paymentData) {
             Log::warning("Payment data not found for payment ID {$paymentId}");
+            return;
+        }
+
+        // Compra B2C de curso tem pedido próprio; se o pagamento é de um
+        // pedido de curso, ele não passa pelo faturamento corporativo.
+        if ($this->courseOrderService->processPaymentNotification($paymentData)) {
             return;
         }
 

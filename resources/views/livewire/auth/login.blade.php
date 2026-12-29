@@ -191,6 +191,8 @@
 
             <p class="text-center text-sm text-slate-500">
                 Quer ensinar na Alvora?
+                <a href="{{ route('register') }}" class="font-semibold text-blue-600 hover:text-blue-700 hover:underline">Criar conta gratuita de aluno</a>
+                <span class="text-slate-300 mx-1">·</span>
                 <a href="{{ route('instructors.register') }}" class="font-semibold text-blue-600 hover:text-blue-700 hover:underline">Solicitar perfil de instrutor independente</a>
             </p>
 

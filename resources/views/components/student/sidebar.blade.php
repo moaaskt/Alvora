@@ -67,6 +67,17 @@
 
             <div class="h-px bg-edtech-border my-1"></div>
 
+            <!-- Minhas Compras -->
+            @php $isPurchases = ($active === 'purchases'); @endphp
+            <a href="{{ route('student.purchases') }}"
+               class="group relative flex items-center gap-3 px-3.5 h-[48px] rounded-xl text-[15px] transition-all duration-200 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-edtech-blue focus-visible:bg-edtech-blue-light/60 overflow-hidden {{ $isPurchases ? 'font-semibold text-edtech-blue bg-edtech-blue-light' : 'font-medium text-edtech-muted hover:text-edtech-blue hover:bg-edtech-blue-light/60' }}">
+                <span class="absolute left-0 top-1/2 -translate-y-1/2 w-[3px] h-6 rounded-r transition-transform origin-center duration-200 ease-out motion-reduce:transform-none {{ $isPurchases ? 'bg-edtech-blue scale-y-100' : 'bg-edtech-blue/50 scale-y-0 group-hover:scale-y-100 group-focus-visible:scale-y-100' }}"></span>
+                <x-icon name="credit-card-2-front-fill" class="w-5 h-5 shrink-0 transition-transform duration-200 ease-out motion-reduce:transform-none {{ $isPurchases ? 'text-edtech-blue' : 'text-edtech-muted group-hover:text-edtech-blue group-hover:translate-x-0.5' }}" />
+                <span>Minhas Compras</span>
+            </a>
+
+            <div class="h-px bg-edtech-border my-1"></div>
+
             <!-- 4. Meu Perfil -->
             @php $isProfile = ($active === 'profile' || request()->routeIs('settings.*')); @endphp
             <a href="{{ route('settings.profile') }}"
