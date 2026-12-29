@@ -2,17 +2,17 @@
 gsd_state_version: "1.0"
 current_phase: 11
 current_phase_name: "Progresso, Avaliações e Certificados Híbridos"
-status: ready_to_plan
-stopped_at: "Fases 08, 09 e 10 fechadas na branch developer; aguardando merge para master"
+status: phase_11_closed_awaiting_merge
+stopped_at: "Fase 11 fechada na branch separada fase-11-certificados; aguardando merge do Moacir"
 last_updated: "2026-12-25T23:30:00.000Z"
 last_activity: 2026-12-25
-last_activity_desc: "Fechamento da Fase 10 (catálogo público, compra, matrículas e repasse) na branch developer"
+last_activity_desc: "Fechamento da Fase 11 (certificados híbridos fáceis: emissão automática, carteira, modelos prontos, central de emitidos) na branch fase-11-certificados"
 progress:
   total_phases: 13
-  completed_phases: 10
-  total_plans: 21
-  completed_plans: 21
-  percent: 77
+  completed_phases: 11
+  total_plans: 22
+  completed_plans: 22
+  percent: 85
 ---
 
 # Project State
@@ -22,21 +22,21 @@ progress:
 See: `.planning/PROJECT.md` e `.planning/milestones/v1.0-ROADMAP.md`
 
 **Core value:** Plataforma LMS multi-tenant que atende tanto instrutores independentes (B2C) quanto organizações corporativas (B2B), com combate à evasão via Score Preditivo de Risco e intervenções ativas de IA.
-**Current focus:** Fase 11 — Progresso, Avaliações e Certificados Híbridos (a planejar).
+**Current focus:** Fase 12 — Inteligência de Evasão Multi-Contexto e Idempotência (futura; só quando o Moacir mandar).
 
 ## Current Position
 
-Phase: 10 (Catálogo Público e Ciclo de Vida de Matrículas) — FECHADA na branch `developer`
-Plan: 10-01 (`.planning/phases/10-catalogo-publico-matriculas/`)
-Status: Catálogo, compra, matrícula, reembolso, repasse e isolamento entregues; decisões delegadas pelo Moacir registradas no plano
-Last activity: 2026-12-28 — Fase 10 completa.
+Phase: 11 (Progresso, Avaliações e Certificados Híbridos) — FECHADA na branch separada `fase-11-certificados`
+Plan: 11-01 (`.planning/phases/11-progresso-avaliacoes-certificados-hibridos/`)
+Status: Certificado ligado por padrão com modelos prontos e prévia ao vivo, emissão automática, carteira Meus Certificados B2B+B2C, central de emitidos com lote/ZIP/CSV, revogação por reembolso e verificação pública mínima; decisões delegadas registradas no plano
+Last activity: 2026-12-28 — Fase 11 completa, aguardando merge do Moacir.
 
-Progress: [████████░░] 77% (10 de 13 fases)
+Progress: [█████████░] 85% (11 de 13 fases)
 
 ## Performance & Test Status
 
 **Suíte de Testes Automatizados (PHPUnit / Feature):**
-- 372 testes: 371 aprovados, 1 skipped (concorrência de certificados em SQLite), 0 falhas, 1751 assertions — rodada em 28/12/2026 com SQLite migrado.
+- 382 testes: 381 aprovados, 1 skipped (concorrência de certificados em SQLite, Fase 13), 0 falhas, 1806 assertions — rodada em 28/12/2026 com SQLite migrado (Fase 11).
 
 ## Roadmap das Fases B2B + B2C (08 a 13)
 
@@ -45,7 +45,7 @@ Progress: [████████░░] 77% (10 de 13 fases)
 | **08** | **Governança de Rotas, Permissões Contextuais e Isolamento** | **Fechada (branch developer)** ✅ |
 | **09** | **Suporte a Instrutores Independentes e Schema de Cursos** | **Fechada (branch developer)** ✅ |
 | **10** | **Catálogo Público e Ciclo de Vida de Matrículas** | **Fechada (branch developer)** ✅ |
-| 11 | Progresso, Avaliações e Certificados Híbridos | Próxima — a planejar |
+| **11** | **Progresso, Avaliações e Certificados Híbridos** | **Fechada (branch fase-11-certificados)** ✅ |
 | 12 | Inteligência de Evasão Multi-Contexto e Idempotência | Futura |
 | 13 | Testes Integrados, Validação de Concorrência e Estabilização | Futura |
 
