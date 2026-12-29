@@ -14,6 +14,10 @@ class Certificate extends Model
 {
     use HasFactory, BelongsToTenant;
 
+    public const STATUS_ISSUED = 'issued';
+    public const STATUS_REVOKED = 'revoked';
+    public const STATUS_SUPERSEDED = 'superseded';
+
     /**
      * The attributes that are mass assignable.
      *
@@ -23,7 +27,19 @@ class Certificate extends Model
         'company_id',
         'user_id',
         'course_id',
+        'enrollment_id',
+        'course_order_id',
+        'learning_track_id',
+        'track_enrollment_id',
         'template_version_id',
+        'status',
+        'active_key',
+        'issuer_type',
+        'issuer_name',
+        'revoked_at',
+        'revoked_by_id',
+        'revocation_reason',
+        'superseded_by_id',
         'uuid',
         'validation_code',
         'total_hours_minutes',
@@ -43,6 +59,8 @@ class Certificate extends Model
             'total_hours_minutes' => 'integer',
             'snapshot' => 'array',
             'issued_at' => 'datetime',
+            'revoked_at' => 'datetime',
+            'active_key' => 'integer',
         ];
     }
 
@@ -96,7 +114,7 @@ class Certificate extends Model
     public function course(): BelongsTo
     {
         $relation = $this->belongsTo(Course::class)
-            ->withoutGlobalScope(\App\Models\Scopes\CourseAccessScope::class);
+            ->withoutGlobalScopes();
 
         if ($this->exists && !empty($this->company_id)) {
             $relation->where('courses.company_id', $this->company_id);
@@ -156,6 +174,60 @@ class Certificate extends Model
         return $this->belongsTo(Company::class);
     }
 
+    public function enrollment(): BelongsTo
+    {
+        return $this->belongsTo(Enrollment::class)->withoutGlobalScopes();
+    }
+
+    public function courseOrder(): BelongsTo
+    {
+        return $this->belongsTo(CourseOrder::class, 'course_order_id')->withoutGlobalScopes();
+    }
+
+    public function learningTrack(): BelongsTo
+    {
+        return $this->belongsTo(LearningTrack::class)->withoutGlobalScopes();
+    }
+
+    public function trackEnrollment(): BelongsTo
+    {
+        return $this->belongsTo(TrackEnrollment::class)->withoutGlobalScopes();
+    }
+
+    public function revokedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'revoked_by_id');
+    }
+
+    public function isValid(): bool
+    {
+        return ($this->status ?? self::STATUS_ISSUED) === self::STATUS_ISSUED;
+    }
+
+    public function statusLabel(): string
+    {
+        return match ($this->status) {
+            self::STATUS_REVOKED => 'Revogado',
+            self::STATUS_SUPERSEDED => 'Substituído',
+            default => 'Válido',
+        };
+    }
+
+    public function verificationUrl(): string
+    {
+        return url('/validar-certificado/'.$this->validation_code);
+    }
+
+    /** Emissor do snapshot (híbrido), com fallback para registros antigos. */
+    public function getIssuerNameAttribute(): ?string
+    {
+        if (is_array($this->snapshot) && ! empty($this->snapshot['issuer_name'])) {
+            return $this->snapshot['issuer_name'];
+        }
+
+        return $this->attributes['issuer_name'] ?? $this->company_name ?? 'Alvora';
+    }
+
     /**
      * Template version used to format this certificate (if versioned).
      */
@@ -209,7 +281,7 @@ class Certificate extends Model
             return $this->snapshot['course_title'];
         }
 
-        return $this->course?->title;
+        return $this->course?->title ?? $this->learningTrack?->title;
     }
 
     /**

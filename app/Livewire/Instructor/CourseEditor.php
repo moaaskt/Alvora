@@ -26,6 +26,12 @@ class CourseEditor extends Component
     public string $price = '0,00';
     public string $review_status = 'not_required';
     public string $activeTab = 'basic'; // 'basic' | 'quizzes' | 'publish'
+    // Fase 11 — certificado fácil: ligado por padrão, modelo pronto, prévia ao vivo
+    public bool $certificate_enabled = true;
+    public string $certificate_preset = '';
+    public ?int $certificate_template_id = null;
+    public string $certificate_workload_hours = '';
+    public string $certificate_issuer_name = '';
 
     protected $queryString = [
         'activeTab' => ['except' => 'basic', 'as' => 'tab'],
@@ -43,6 +49,11 @@ class CourseEditor extends Component
             'category_id' => 'nullable|exists:categories,id',
             'ownership_context' => 'required|in:corporate,independent',
             'price' => 'nullable|string|max:30',
+            'certificate_enabled' => 'boolean',
+            'certificate_preset' => 'nullable|string|max:60',
+            'certificate_template_id' => 'nullable|integer',
+            'certificate_workload_hours' => 'nullable|numeric|min:0|max:10000',
+            'certificate_issuer_name' => 'nullable|string|max:255',
         ];
     }
 
@@ -78,6 +89,12 @@ class CourseEditor extends Component
             $this->ownership_context = $course->isIndependent() ? 'independent' : 'corporate';
             $this->price = number_format(($course->price_cents ?? 0) / 100, 2, ',', '.');
             $this->review_status = $course->review_status ?? 'not_required';
+            $this->certificate_enabled = (bool) ($course->certificate_enabled ?? true);
+            $this->certificate_template_id = $course->certificate_template_id;
+            $this->certificate_workload_hours = $course->certificate_workload_minutes
+                ? rtrim(rtrim(number_format($course->certificate_workload_minutes / 60, 2, '.', ''), '0'), '.')
+                : '';
+            $this->certificate_issuer_name = $course->certificate_issuer_name ?? '';
         } else {
             $this->instructor_id = Auth::id();
             $this->ownership_context = (Auth::user()?->isAlvoraAdmin() && !Auth::user()?->company_id)
@@ -173,6 +190,39 @@ class CourseEditor extends Component
 
         $sanitizedDescription = HtmlSanitizer::clean($validated['description'] ?? null);
 
+        // Fase 11: modelo pronto vira template do dono, publicado internamente.
+        $certificateTemplateId = $this->certificate_template_id;
+        if (! empty($this->certificate_preset)) {
+            $template = app(\App\Services\CertificateTemplateResolver::class)->applyPreset(
+                $this->certificate_preset,
+                $isIndependent ? null : $companyId,
+                $isIndependent ? $user->id : null,
+                $user->id,
+            );
+            $certificateTemplateId = $template->id;
+            $this->certificate_template_id = $template->id;
+            $this->certificate_preset = '';
+        } elseif ($certificateTemplateId) {
+            // Só aceita template do próprio dono/empresa (isolamento).
+            $owned = \App\Models\CertificateTemplate::withoutGlobalScopes()
+                ->whereKey($certificateTemplateId)
+                ->where(function ($q) use ($user, $companyId) {
+                    $q->where('owner_user_id', $user->id)
+                        ->when($companyId, fn ($sub) => $sub->orWhere('company_id', $companyId));
+                })->exists();
+            if (! $owned && ! $user->isAlvoraAdmin()) {
+                $certificateTemplateId = null;
+            }
+        }
+        $certificateFields = [
+            'certificate_enabled' => $this->certificate_enabled,
+            'certificate_template_id' => $certificateTemplateId,
+            'certificate_workload_minutes' => $this->certificate_workload_hours !== ''
+                ? (int) round(((float) str_replace(',', '.', $this->certificate_workload_hours)) * 60)
+                : null,
+            'certificate_issuer_name' => trim($this->certificate_issuer_name) ?: null,
+        ];
+
         if ($existingCourse) {
             $course = $existingCourse;
             $requestedStatus = $validated['status'];
@@ -210,7 +260,7 @@ class CourseEditor extends Component
                 'currency' => 'BRL',
                 'commission_rate_bps' => $commissionRateBps,
                 'review_status' => $reviewStatus,
-            ]);
+            ] + $certificateFields);
 
             $this->status = $status;
             $this->review_status = $reviewStatus;
@@ -238,7 +288,7 @@ class CourseEditor extends Component
                 'review_status' => $isIndependent
                     ? ($requestedStatus === 'published' ? Course::REVIEW_PENDING : Course::REVIEW_PENDING)
                     : Course::REVIEW_NOT_REQUIRED,
-            ]);
+            ] + $certificateFields);
 
             $this->dispatch('toast', message: 'Curso criado com sucesso! Agora adicione os módulos e aulas.', type: 'success');
             $redirectRoute = Auth::user()?->isAlvoraAdmin() ? 'admin.courses.curriculum' : 'instructor.courses.curriculum';
@@ -319,6 +369,14 @@ class CourseEditor extends Component
             'canTeachCorporate' => (bool) ($user?->company_id && $user->canTeachInContext($user->company_id)),
             'canTeachIndependent' => (bool) $user?->isApprovedIndependentInstructor(),
             'companyName' => $user?->company?->name,
+            'certificatePresets' => app(\App\Services\CertificateTemplateResolver::class)->presets(),
+            'ownCertificateTemplates' => \App\Models\CertificateTemplate::withoutGlobalScopes()
+                ->where('status', 'active')
+                ->where(function ($q) use ($user) {
+                    $q->where('owner_user_id', $user?->id)
+                        ->when($user?->company_id, fn ($sub) => $sub->orWhere('company_id', $user->company_id));
+                })->latest('id')->get(),
+            'certificateWorkloadMinutes' => $course?->certificateWorkloadMinutes() ?? 0,
         ])->layout($layout, [
             'title' => ($this->courseId ? 'Atualizar: ' . $this->title : 'Criar Novo Treinamento') . ' — ALVORA',
             'breadcrumb' => $this->courseId ? 'Atualizar Curso' : 'Novo Curso',

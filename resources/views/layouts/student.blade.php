@@ -57,6 +57,10 @@
                             Minhas Trilhas
                         </a>
                     @endif
+                    <a href="{{ route('student.certificates') }}"
+                       class="px-4 py-2 rounded-lg text-sm transition-colors duration-200 {{ request()->routeIs('student.certificates') ? 'text-edtech-blue bg-edtech-blue-light font-semibold' : 'text-edtech-muted hover:text-edtech-blue hover:bg-edtech-blue-light/60 font-medium' }}">
+                        Meus Certificados
+                    </a>
                     <a href="{{ route('student.catalog') }}"
                        class="px-4 py-2 rounded-lg text-sm transition-colors duration-200 {{ request()->routeIs('student.catalog') ? 'text-edtech-blue bg-edtech-blue-light font-semibold' : 'text-edtech-muted hover:text-edtech-blue hover:bg-edtech-blue-light/60 font-medium' }}">
                         Catálogo de Cursos

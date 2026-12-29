@@ -64,6 +64,24 @@
             </div>
         </div>
 
+        @if(($certificatesCount ?? 0) > 0 || $completedCount > 0)
+            <a href="{{ route('student.certificates') }}"
+               class="flex flex-col sm:flex-row sm:items-center gap-3 bg-edtech-surface border border-edtech-border rounded-[16px] p-5 shadow-card hover:border-edtech-blue transition-colors">
+                <x-icon name="award" class="w-8 h-8 text-edtech-blue shrink-0" />
+                <span class="flex-1 min-w-0">
+                    <span class="block font-semibold text-edtech-text">Meus Certificados</span>
+                    <span class="block text-sm text-edtech-muted mt-0.5">
+                        @if(($certificatesCount ?? 0) > 0)
+                            Você tem {{ $certificatesCount }} {{ $certificatesCount === 1 ? 'certificado pronto' : 'certificados prontos' }} para baixar e compartilhar.
+                        @else
+                            Veja o que falta para receber seus certificados.
+                        @endif
+                    </span>
+                </span>
+                <span class="inline-flex items-center px-4 py-2.5 rounded-xl bg-edtech-blue text-white text-sm font-semibold shrink-0 min-h-[44px]">Ver certificados</span>
+            </a>
+        @endif
+
         <!-- 3. MINHAS TRILHAS CORPORATIVAS (Shown only if student has tracks, at most 2 compact cards) -->
         @if ($trackEnrollments->isNotEmpty())
             <div id="minhas-trilhas" class="flex flex-col gap-4 scroll-mt-28">

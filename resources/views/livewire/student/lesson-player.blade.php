@@ -223,29 +223,35 @@
                 </div>
             </div>
 
-            {{-- 100% Completion Actions: Certificate Download or Pending Quizzes Alert --}}
-            @if ($progressPercent >= 100)
-                @if ($this->isEligibleForCertificate())
-                    <a href="{{ route('student.certificate', $course->slug) }}"
-                       target="_blank"
-                       class="inline-flex items-center gap-2 h-10 px-4 rounded-xl bg-edtech-blue hover:bg-edtech-blue-hover text-white text-sm font-semibold transition-colors shadow-xs">
-                        <x-icon name="download" class="w-4 h-4 text-white" />
-                        <span>Baixar Certificado</span>
-                    </a>
-                @else
-                    <div class="flex items-center gap-2 text-xs font-medium text-amber-800 bg-amber-50 border border-amber-200 px-3 py-2 rounded-xl">
-                        <x-icon name="alert-triangle" class="w-4 h-4 text-edtech-amber shrink-0" />
-                        <span>Quizzes pendentes:</span>
-                        @if ($pendingQuiz)
-                            <a href="{{ route('student.quiz', $pendingQuiz) }}"
-                               class="underline font-semibold hover:text-amber-900 text-amber-700">
-                                Fazer quiz
-                            </a>
-                        @else
-                            <span class="font-semibold text-amber-700">Aguardando avaliação</span>
+            {{-- Fase 11: jornada do certificado sempre visível, com próximo passo --}}
+            @if (!empty($certificateRequirements) && ($course->certificate_enabled ?? true))
+                @php $req = $certificateRequirements; @endphp
+                <div class="flex flex-col gap-1.5 min-w-[220px] max-w-xs bg-edtech-surface border border-edtech-border rounded-xl px-3.5 py-2.5">
+                    <span class="text-xs font-semibold text-edtech-text">Seu certificado</span>
+                    <span class="text-xs {{ $req['lessons_done'] >= $req['lessons_total'] ? 'text-emerald-700' : 'text-edtech-muted' }}">
+                        {{ $req['lessons_done'] >= $req['lessons_total'] ? '✓' : '○' }} Aulas {{ $req['lessons_done'] }}/{{ $req['lessons_total'] }}
+                        @if($req['quizzes_total'] > 0)
+                            · {{ $req['quizzes_passed'] >= $req['quizzes_total'] ? '✓' : '○' }} Quizzes {{ $req['quizzes_passed'] }}/{{ $req['quizzes_total'] }}
                         @endif
-                    </div>
-                @endif
+                    </span>
+                    @if ($req['certificate'])
+                        <a href="{{ route('student.certificate.download', $req['certificate']->id) }}"
+                           class="inline-flex items-center justify-center gap-2 h-9 px-3 rounded-lg bg-edtech-blue hover:bg-edtech-blue-hover text-white text-xs font-semibold transition-colors">
+                            <x-icon name="download" class="w-4 h-4 text-white" /> Baixar Certificado
+                        </a>
+                    @elseif ($req['eligible'])
+                        <a href="{{ route('student.certificate', $course->slug) }}"
+                           class="inline-flex items-center justify-center gap-2 h-9 px-3 rounded-lg bg-edtech-blue hover:bg-edtech-blue-hover text-white text-xs font-semibold transition-colors">
+                            <x-icon name="download" class="w-4 h-4 text-white" /> Baixar Certificado
+                        </a>
+                    @elseif ($req['pending_quiz'] && $req['lessons_done'] >= $req['lessons_total'])
+                        <span class="text-xs text-amber-700">Quizzes pendentes: {{ $req['pending_quiz']->title }}</span>
+                        <a href="{{ route('student.quiz', $req['pending_quiz']) }}"
+                           class="text-xs font-semibold text-amber-700 underline">Fazer quiz</a>
+                    @else
+                        <span class="text-xs text-edtech-muted">Emitido automaticamente ao concluir.</span>
+                    @endif
+                </div>
             @endif
         </div>
     </div>

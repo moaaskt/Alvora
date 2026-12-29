@@ -132,6 +132,11 @@ class Enrollment extends Model
         return $this->belongsTo(User::class, 'enrolled_by_id');
     }
 
+    public function certificates(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(Certificate::class)->withoutGlobalScopes();
+    }
+
     public function courseOrder(): BelongsTo
     {
         return $this->belongsTo(CourseOrder::class)->withoutGlobalScopes();
