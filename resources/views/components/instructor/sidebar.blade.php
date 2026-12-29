@@ -43,6 +43,16 @@
                         </span>
                     </a>
 
+                    @if($sidebarUser?->isApprovedIndependentInstructor())
+                    <!-- Vendas e Repasses -->
+                    <a class="flex items-center justify-between px-space-sm py-2 rounded-lg font-body-md text-body-md transition-colors {{ request()->routeIs('instructor.sales') ? 'bg-primary-container text-on-primary font-semibold shadow-sm' : 'text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface' }}" href="{{ route('instructor.sales') }}">
+                        <div class="flex items-center gap-space-sm">
+                            <x-icon name="credit-card-2-front-fill" class="w-5 h-5 shrink-0" />
+                            <span>Minhas Vendas</span>
+                        </div>
+                    </a>
+                    @endif
+
                     <!-- Templates de Certificados -->
                     <a class="flex items-center justify-between px-space-sm py-2 rounded-lg font-body-md text-body-md transition-colors {{ request()->routeIs('instructor.certificate-templates.*') ? 'bg-primary-container text-on-primary font-semibold shadow-sm' : 'text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface' }}" href="{{ route('instructor.certificate-templates.index') }}">
                         <div class="flex items-center gap-space-sm">

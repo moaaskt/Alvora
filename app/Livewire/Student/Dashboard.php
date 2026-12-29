@@ -65,7 +65,9 @@ class Dashboard extends Component
             ])
             ->where('user_id', $user->id)
             ->latest('updated_at')
-            ->get();
+            ->get()
+            ->filter(fn ($enrollment) => $enrollment->hasActiveAccess())
+            ->values();
 
         $enrolledCourseIds = $enrollments->pluck('course_id')->toArray();
 
@@ -83,10 +85,18 @@ class Dashboard extends Component
             ->take(3);
 
         // Real number of published courses the student is NOT yet enrolled in
-        $availableCoursesCount = Course::where('company_id', $user->company_id)
-            ->where('status', 'published')
-            ->whereNotIn('id', $enrolledCourseIds)
-            ->count();
+        $availableCoursesCount = $user->company_id
+            ? Course::where('company_id', $user->company_id)
+                ->where('status', 'published')
+                ->whereNotIn('id', $enrolledCourseIds)
+                ->count()
+            : Course::withoutGlobalScopes()
+                ->where('ownership_type', Course::OWNERSHIP_INDEPENDENT)
+                ->whereNull('company_id')
+                ->where('status', 'published')
+                ->where('review_status', Course::REVIEW_APPROVED)
+                ->whereNotIn('id', $enrolledCourseIds)
+                ->count();
 
         // Corporate Learning Tracks for this student (at most 2 on dashboard)
         $trackEnrollments = TrackEnrollment::with(['track.publishedCourses'])

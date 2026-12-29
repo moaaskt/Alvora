@@ -28,7 +28,8 @@ class PublicCourseController extends Controller
             ->orderByRaw("CASE WHEN ownership_type = 'independent' AND status = 'published' AND review_status = 'approved' THEN 0 WHEN status = 'published' THEN 1 ELSE 2 END")
             ->orderBy('id')
             ->with([
-                'instructor:id,company_id,name,role',
+                'instructor:id,company_id,name,role,avatar,bio',
+                'instructor.instructorProfile:id,user_id,slug,headline,specialties,onboarding_status',
                 'category:id,name,slug',
                 'modules' => fn ($query) => $query->orderBy('order')->with([
                     'lessons' => fn ($lQuery) => $lQuery->orderBy('order'),
@@ -64,7 +65,8 @@ class PublicCourseController extends Controller
             ->where('status', 'published')
             ->where('id', '!=', $course->id)
             ->select(['id', 'company_id', 'instructor_id', 'category_id', 'title', 'slug', 'description', 'thumbnail', 'status'])
-            ->with(['instructor:id,company_id,name,role', 'category:id,name,slug'])
+            ->with(['instructor:id,company_id,name,role,avatar,bio',
+                'instructor.instructorProfile:id,user_id,slug,headline,specialties,onboarding_status', 'category:id,name,slug'])
             ->withCount('lessons')
             ->withSum('lessons as total_duration_minutes', 'duration_minutes')
             ->take(3)
@@ -81,7 +83,8 @@ class PublicCourseController extends Controller
                     ->where('id', '!=', $course->id)
                     ->whereNotIn('id', $relatedCourses->pluck('id'))
                     ->select(['id', 'company_id', 'instructor_id', 'category_id', 'title', 'slug', 'description', 'thumbnail', 'status'])
-                    ->with(['instructor:id,company_id,name,role', 'category:id,name,slug'])
+                    ->with(['instructor:id,company_id,name,role,avatar,bio',
+                'instructor.instructorProfile:id,user_id,slug,headline,specialties,onboarding_status', 'category:id,name,slug'])
                     ->withCount('lessons')
                     ->withSum('lessons as total_duration_minutes', 'duration_minutes')
                     ->take(3 - $relatedCourses->count())
@@ -93,12 +96,18 @@ class PublicCourseController extends Controller
         // 3. Check if user is logged in and already enrolled in this course
         $isEnrolled = false;
         $user = Auth::user();
-        if ($user && $user->isStudent()) {
-            $isEnrolled = $course->enrollments()
+        if ($user) {
+            $enrollment = \App\Models\Enrollment::withoutGlobalScopes()
                 ->where('user_id', $user->id)
+                ->where('course_id', $course->id)
+                ->first();
+            $isEnrolled = (bool) ($enrollment && $enrollment->hasActiveAccess());
+        }
+
+        $payoutReady = ! $course->isIndependent() || $course->isFree()
+            || \App\Models\InstructorPayoutProfile::where('user_id', $course->instructor_id)
                 ->where('status', 'active')
                 ->exists();
-        }
 
         // 4. Identify free preview lesson (if any)
         $firstLesson = $course->modules->flatMap->lessons->first();
@@ -110,6 +119,7 @@ class PublicCourseController extends Controller
             'isEnrolled' => $isEnrolled,
             'previewLesson' => $previewLesson,
             'isPreviewMode' => $isPreviewMode,
+            'payoutReady' => $payoutReady,
         ]);
     }
 }

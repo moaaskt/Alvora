@@ -67,7 +67,11 @@
                 <nav aria-label="Breadcrumb" class="flex items-center gap-2 text-slate-500 text-xs sm:text-sm mb-4 font-medium flex-wrap">
                     <a href="{{ url('/') }}" class="hover:text-edtech-blue transition-colors">Início</a>
                     <span class="text-slate-400">/</span>
-                    <a href="{{ url('/#cursos') }}" class="hover:text-edtech-blue transition-colors">Programas &amp; Cursos</a>
+                    @if($course->isIndependent())
+                        <a href="{{ route('catalog.index') }}" class="hover:text-edtech-blue transition-colors">Catálogo de Cursos</a>
+                    @else
+                        <a href="{{ url('/#cursos') }}" class="hover:text-edtech-blue transition-colors">Programas &amp; Cursos</a>
+                    @endif
                     @if($course->category)
                         <span class="text-slate-400">/</span>
                         <span class="text-slate-600">{{ $course->category->name }}</span>
@@ -120,10 +124,15 @@
                         <span>Português (BR)</span>
                     </div>
 
-                    {{-- B2B Tag --}}
-                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-50 text-edtech-blue border border-blue-200">
-                        Certificação Corporativa Oficial
-                    </span>
+                    @if($course->isIndependent())
+                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-50 text-edtech-blue border border-blue-200">
+                            Acesso vitalício · Garantia de 7 dias
+                        </span>
+                    @else
+                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-50 text-edtech-blue border border-blue-200">
+                            Certificação Corporativa Oficial
+                        </span>
+                    @endif
                 </div>
             </div>
         </header>
@@ -174,7 +183,7 @@
                                     : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50 font-medium'"
                                 class="flex items-center gap-2 px-4 py-2.5 rounded-lg text-xs sm:text-sm whitespace-nowrap transition-all cursor-pointer">
                             <x-icon name="shield" class="w-4 h-4" />
-                            <span>Garantias B2B</span>
+                            <span>{{ $course->isIndependent() ? 'Garantia e acesso' : 'Garantias B2B' }}</span>
                         </button>
                     </div>
 
@@ -190,7 +199,7 @@
 
                             <div>
                                 <h3 class="text-lg sm:text-xl font-bold text-slate-900 mb-2.5">
-                                    Sobre este Treinamento Corporativo
+                                    {{ $course->isIndependent() ? 'Sobre este curso' : 'Sobre este Treinamento Corporativo' }}
                                 </h3>
                                 <div class="text-slate-600 font-normal">
                                     @if($course->description)
@@ -217,7 +226,7 @@
                                         <x-icon name="trending-up" class="w-4 h-4" />
                                     </div>
                                     <div>
-                                        <span class="text-base font-bold text-slate-900 block leading-tight">+40% Eficiência</span>
+                                        <span class="text-base font-bold text-slate-900 block leading-tight">{{ $course->isIndependent() ? 'Acesso vitalício' : '+40% Eficiência' }}</span>
                                         <span class="text-xs text-slate-500 mt-0.5 block leading-snug">Otimização de rotinas repetitivas</span>
                                     </div>
                                 </div>
@@ -237,16 +246,16 @@
                                         <x-icon name="award" class="w-4 h-4" />
                                     </div>
                                     <div>
-                                        <span class="text-base font-bold text-slate-900 block leading-tight">3.2x ROI</span>
+                                        <span class="text-base font-bold text-slate-900 block leading-tight">{{ $course->isIndependent() ? 'Garantia de 7 dias' : '3.2x ROI' }}</span>
                                         <span class="text-xs text-slate-500 mt-0.5 block leading-snug">Retorno estimado nos primeiros 90 dias</span>
                                     </div>
                                 </div>
                             </div>
 
-                            {{-- O que sua equipe vai aprender --}}
+                            {{-- {{ $course->isIndependent() ? 'O que você vai aprender' : 'O que sua equipe vai aprender' }} --}}
                             <div class="pt-6 border-t border-slate-100">
                                 <h3 class="text-lg sm:text-xl font-bold text-slate-900 mb-2">
-                                    O que sua equipe vai aprender
+                                    {{ $course->isIndependent() ? 'O que você vai aprender' : 'O que sua equipe vai aprender' }}
                                 </h3>
                                 <p class="text-xs sm:text-sm text-slate-500 mb-4">
                                     Competências práticas desenvolvidas ao longo do treinamento:
@@ -570,14 +579,30 @@
                         <div class="p-6">
                             {{-- Price Section --}}
                             <div class="mb-5 pb-5 border-b border-slate-100">
-                                <div class="flex items-baseline gap-1.5">
-                                    <span class="text-2xl sm:text-3xl font-extrabold text-slate-900">R$ 490</span>
-                                    <span class="text-xs sm:text-sm font-medium text-slate-500">/ colaborador</span>
-                                </div>
-                                <div class="mt-2 p-2 rounded-lg bg-blue-50/60 border border-blue-100 flex items-center gap-2 text-xs text-slate-700 leading-snug">
-                                    <x-icon name="award" class="w-4 h-4 text-edtech-blue shrink-0" />
-                                    <span>Incluso sem custo adicional no <strong>Plano Enterprise Alvora</strong>.</span>
-                                </div>
+                                @if($course->isIndependent())
+                                    <div class="flex items-baseline gap-1.5">
+                                        <span class="text-2xl sm:text-3xl font-extrabold text-slate-900">{{ $course->formattedPrice() }}</span>
+                                        @if(!$course->isFree())
+                                            <span class="text-xs sm:text-sm font-medium text-slate-500">pagamento único</span>
+                                        @endif
+                                    </div>
+                                    <div class="mt-2 p-2 rounded-lg bg-blue-50/60 border border-blue-100 flex items-center gap-2 text-xs text-slate-700 leading-snug">
+                                        <x-icon name="award" class="w-4 h-4 text-edtech-blue shrink-0" />
+                                        <span><strong>Acesso vitalício</strong> e garantia de reembolso em até 7 dias.</span>
+                                    </div>
+                                    @if(session('error'))
+                                        <div class="mt-3 p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium">{{ session('error') }}</div>
+                                    @endif
+                                @else
+                                    <div class="flex items-baseline gap-1.5">
+                                        <span class="text-2xl sm:text-3xl font-extrabold text-slate-900">R$ 490</span>
+                                        <span class="text-xs sm:text-sm font-medium text-slate-500">/ colaborador</span>
+                                    </div>
+                                    <div class="mt-2 p-2 rounded-lg bg-blue-50/60 border border-blue-100 flex items-center gap-2 text-xs text-slate-700 leading-snug">
+                                        <x-icon name="award" class="w-4 h-4 text-edtech-blue shrink-0" />
+                                        <span>Incluso sem custo adicional no <strong>Plano Enterprise Alvora</strong>.</span>
+                                    </div>
+                                @endif
                             </div>
 
                             {{-- Key Specs List (Clean & Aligned) --}}
@@ -603,7 +628,7 @@
                                         <x-icon name="trending-up" class="w-4 h-4 text-slate-400" />
                                         <span>Nível do Programa</span>
                                     </span>
-                                    <span class="font-semibold text-slate-900">Corporativo / B2B</span>
+                                    <span class="font-semibold text-slate-900">{{ $course->isIndependent() ? 'Online, no seu ritmo' : 'Corporativo / B2B' }}</span>
                                 </div>
 
                                 <div class="flex items-center justify-between py-1 border-b border-slate-50">
@@ -611,7 +636,7 @@
                                         <x-icon name="clock" class="w-4 h-4 text-slate-400" />
                                         <span>Prazo de Acesso</span>
                                     </span>
-                                    <span class="font-semibold text-slate-900">12 meses</span>
+                                    <span class="font-semibold text-slate-900">{{ $course->isIndependent() ? 'Vitalício' : '12 meses' }}</span>
                                 </div>
 
                                 <div class="flex items-center justify-between py-1">
@@ -631,6 +656,34 @@
                                         <span>Continuar Assistindo no Painel</span>
                                         <x-icon name="arrow-right" class="w-4 h-4" />
                                     </a>
+                                @elseif($course->isIndependent())
+                                    @auth
+                                        @if($payoutReady)
+                                            <form method="POST" action="{{ route('courses.checkout', $course->slug) }}">
+                                                @csrf
+                                                <button type="submit"
+                                                   class="w-full h-11 bg-edtech-blue hover:bg-edtech-blue-hover text-white font-semibold rounded-xl shadow-xs transition-all flex items-center justify-center gap-2 text-sm cursor-pointer">
+                                                    <span>{{ $course->isFree() ? 'Matricular-se gratuitamente' : 'Comprar agora · Pix ou cartão' }}</span>
+                                                    <x-icon name="arrow-right" class="w-4 h-4" />
+                                                </button>
+                                            </form>
+                                        @else
+                                            <div class="w-full p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-medium text-center">
+                                                Vendas temporariamente indisponíveis para este curso.
+                                            </div>
+                                        @endif
+                                    @else
+                                        <a href="{{ route('register') }}"
+                                           class="w-full h-11 bg-edtech-blue hover:bg-edtech-blue-hover text-white font-semibold rounded-xl shadow-xs transition-all flex items-center justify-center gap-2 text-sm cursor-pointer">
+                                            <span>{{ $course->isFree() ? 'Criar conta e matricular-se' : 'Criar conta e comprar' }}</span>
+                                            <x-icon name="arrow-right" class="w-4 h-4" />
+                                        </a>
+                                        <a href="{{ route('login') }}"
+                                           class="w-full h-10 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 font-semibold rounded-xl transition-all flex items-center justify-center gap-2 text-xs sm:text-sm">
+                                            <span>Já tenho conta · Fazer login</span>
+                                            <x-icon name="log-in" class="w-4 h-4 text-slate-400" />
+                                        </a>
+                                    @endauth
                                 @else
                                     <a href="{{ url('/#apresentacao') }}"
                                        class="w-full h-11 bg-edtech-blue hover:bg-edtech-blue-hover text-white font-semibold rounded-xl shadow-xs transition-all flex items-center justify-center gap-2 text-sm cursor-pointer">
@@ -671,6 +724,7 @@
                     </div>
 
                     {{-- Small B2B Cohort Card --}}
+                    @if(!$course->isIndependent())
                     <div class="bg-white rounded-xl border border-slate-200/80 p-4.5 shadow-2xs">
                         <div class="flex items-start gap-3">
                             <div class="w-9 h-9 rounded-lg bg-blue-50 text-edtech-blue flex items-center justify-center shrink-0">
@@ -688,6 +742,7 @@
                             </div>
                         </div>
                     </div>
+                    @endif
                 </aside>
 
             </div>
@@ -700,16 +755,16 @@
                     <div class="flex flex-col sm:flex-row sm:items-end justify-between mb-8 gap-4">
                         <div>
                             <span class="text-xs font-bold text-edtech-blue uppercase tracking-wider block mb-1">
-                                Portfólio Corporativo
+                                {{ $course->isIndependent() ? 'Continue aprendendo' : 'Portfólio Corporativo' }}
                             </span>
                             <h2 class="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
-                                Treinamentos Corporativos Relacionados
+                                {{ $course->isIndependent() ? 'Cursos relacionados' : 'Treinamentos Corporativos Relacionados' }}
                             </h2>
                             <p class="text-xs sm:text-sm text-slate-500 mt-1">
                                 Programas recomendados para líderes e colaboradores em desenvolvimento contínuo.
                             </p>
                         </div>
-                        <a href="{{ url('/#cursos') }}" class="text-xs sm:text-sm font-semibold text-edtech-blue hover:text-edtech-blue-hover inline-flex items-center gap-1.5 shrink-0">
+                        <a href="{{ $course->isIndependent() ? route('catalog.index') : url('/#cursos') }}" class="text-xs sm:text-sm font-semibold text-edtech-blue hover:text-edtech-blue-hover inline-flex items-center gap-1.5 shrink-0">
                             <span>Ver catálogo completo</span>
                             <x-icon name="arrow-right" class="w-4 h-4" />
                         </a>

@@ -29,6 +29,8 @@ class Enrollment extends Model
         'completed_at',
         'expires_at',
         'enrolled_by_id',
+        'source',
+        'course_order_id',
     ];
 
     /**
@@ -96,7 +98,9 @@ class Enrollment extends Model
                     foreach ($models as $model) {
                         if (isset($dictionary[$model->{$foreign}])) {
                             $candidate = $dictionary[$model->{$foreign}];
-                            if (!empty($model->company_id) && (int) $model->company_id === (int) $candidate->company_id) {
+                            $sameContext = (!empty($model->company_id) && (int) $model->company_id === (int) $candidate->company_id)
+                                || (empty($model->company_id) && empty($candidate->company_id));
+                            if ($sameContext) {
                                 $model->setRelation($relation, $candidate);
                             } else {
                                 $model->setRelation($relation, null);
@@ -126,6 +130,18 @@ class Enrollment extends Model
     public function enrolledBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'enrolled_by_id');
+    }
+
+    public function courseOrder(): BelongsTo
+    {
+        return $this->belongsTo(CourseOrder::class)->withoutGlobalScopes();
+    }
+
+    /** Acesso válido agora: ativa/concluída, sem expiração e sem reembolso. */
+    public function hasActiveAccess(): bool
+    {
+        return in_array($this->status, ['active', 'completed'], true)
+            && !$this->isExpired();
     }
 
     /**

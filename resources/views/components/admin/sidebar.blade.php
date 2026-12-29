@@ -132,6 +132,14 @@
                     </div>
                 </a>
 
+                <!-- Pedidos B2C -->
+                <a class="flex items-center justify-between px-space-sm py-2 rounded-lg font-body-md text-body-md transition-colors {{ request()->routeIs('admin.orders.*') ? 'bg-primary-container text-on-primary font-semibold shadow-sm' : 'text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface' }}" href="{{ route('admin.orders.index') }}">
+                    <div class="flex items-center gap-space-sm">
+                        <x-icon name="journal-bookmark-fill" class="w-5 h-5 shrink-0" />
+                        <span>Pedidos de Cursos</span>
+                    </div>
+                </a>
+
                 <!-- Templates de Certificados -->
                 <a class="flex items-center justify-between px-space-sm py-2 rounded-lg font-body-md text-body-md transition-colors {{ request()->routeIs('admin.certificates.*') ? 'bg-primary-container text-on-primary font-semibold shadow-sm' : 'text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface' }}" href="{{ route('admin.certificates.index') }}">
                     <div class="flex items-center gap-space-sm">
