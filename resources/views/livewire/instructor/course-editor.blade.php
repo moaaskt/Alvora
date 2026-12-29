@@ -52,7 +52,7 @@
             </p>
         </div>
 
-        <div class="flex items-center gap-2.5 shrink-0">
+        <div class="flex flex-wrap items-center gap-2.5">
             <a href="{{ route('instructor.courses.index') }}" 
                class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors text-xs font-semibold">
                 Descartar Alterações
@@ -505,15 +505,13 @@
                             </div>
                         </div>
 
-                        <div class="pt-2 border-t border-slate-100 flex items-center justify-between">
-                            <div class="flex flex-col">
-                                <span class="text-xs font-semibold text-slate-700">Certificado Automático</span>
-                                <span class="text-[11px] text-slate-400">Emitir ao atingir 100% das aulas</span>
-                            </div>
-                            <div class="w-9 h-5 rounded-full bg-blue-600 flex items-center justify-end px-0.5">
-                                <div class="w-4 h-4 rounded-full bg-white shadow-2xs"></div>
-                            </div>
-                        </div>
+                        <label class="pt-2 border-t border-slate-100 flex items-center justify-between cursor-pointer">
+                            <span class="flex flex-col">
+                                <span class="text-xs font-semibold text-slate-700">Certificado automático {{ $certificate_enabled ? 'ativado' : 'desativado' }}</span>
+                                <span class="text-[11px] text-slate-400">Emitir ao concluir 100% das aulas e quizzes obrigatórios. Configure o modelo na aba Publicação.</span>
+                            </span>
+                            <input type="checkbox" wire:model.live="certificate_enabled" class="w-5 h-5 rounded text-blue-600 focus:ring-blue-500 shrink-0">
+                        </label>
                     </div>
                 </div>
             </div>
@@ -627,6 +625,103 @@
                            type="text" 
                            class="w-full bg-transparent px-3 py-2 text-xs text-slate-800 font-mono focus:outline-none">
                 </div>
+            </div>
+
+
+            <!-- Fase 11: Certificado fácil — ligado por padrão, modelo pronto, prévia ao vivo -->
+            <div class="border-t border-slate-100 pt-5 flex flex-col gap-4">
+                <div>
+                    <h3 class="text-sm font-semibold text-slate-800">Certificado</h3>
+                    <p class="text-xs text-slate-400 mt-0.5">
+                        Já vem ativado com modelo pronto. Emitir quando concluir 100% das aulas e passar nos quizzes obrigatórios — personalizar é opcional.
+                    </p>
+                </div>
+
+                <label class="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer">
+                    <span>
+                        <span class="block text-xs font-semibold text-slate-700">Certificado automático {{ $certificate_enabled ? 'ativado' : 'desativado' }}</span>
+                        <span class="block text-[11px] text-slate-400 mt-0.5">
+                            @if($certificate_enabled)
+                                Alunos recebem sozinhos ao concluir. Certificados já emitidos continuam válidos se você desligar.
+                            @else
+                                Alunos novos não recebem certificado deste curso. Os já emitidos continuam válidos.
+                            @endif
+                        </span>
+                    </span>
+                    <input type="checkbox" wire:model.live="certificate_enabled" class="w-5 h-5 rounded text-blue-600 focus:ring-blue-500 shrink-0">
+                </label>
+
+                @if($certificate_enabled)
+                    <div>
+                        <span class="text-xs font-semibold text-slate-700">Modelo pronto (1 clique)</span>
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 mt-2">
+                            @foreach($certificatePresets as $key => $preset)
+                                <button type="button" wire:click="$set('certificate_preset', '{{ $key }}')"
+                                        class="text-left p-3.5 rounded-xl border transition-colors min-h-[44px] {{ $certificate_preset === $key ? 'border-blue-500 bg-blue-50 ring-1 ring-blue-500' : 'border-slate-200 bg-white hover:border-blue-300' }}">
+                                    <span class="block text-xs font-semibold text-slate-800">{{ $preset['label'] }}</span>
+                                    <span class="block text-[11px] text-slate-400 mt-1 leading-relaxed">{{ $preset['description'] }}</span>
+                                </button>
+                            @endforeach
+                        </div>
+                        @if($ownCertificateTemplates->isNotEmpty())
+                            <label class="block mt-3">
+                                <span class="text-xs font-semibold text-slate-700">Ou use um modelo seu já publicado</span>
+                                <select wire:model.live="certificate_template_id"
+                                        class="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs text-slate-800 focus:outline-none focus:border-blue-500">
+                                    <option value="">Modelo padrão (Alvora)</option>
+                                    @foreach($ownCertificateTemplates as $template)
+                                        <option value="{{ $template->id }}">{{ $template->name }}</option>
+                                    @endforeach
+                                </select>
+                            </label>
+                        @endif
+                        <p class="text-[11px] text-slate-400 mt-2">Trocar o modelo vale para novos certificados; os já emitidos não mudam.</p>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <label class="block">
+                            <span class="text-xs font-semibold text-slate-700">Nome do emissor (opcional)</span>
+                            <input type="text" wire:model.live.debounce.400ms="certificate_issuer_name"
+                                   placeholder="{{ $ownership_context === 'independent' ? auth()->user()->name : ($companyName ?? 'Sua empresa') }}"
+                                   class="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs text-slate-800 focus:outline-none focus:border-blue-500">
+                        </label>
+                        <label class="block">
+                            <span class="text-xs font-semibold text-slate-700">Carga horária em horas (opcional)</span>
+                            <input type="text" inputmode="decimal" wire:model.live.debounce.400ms="certificate_workload_hours"
+                                   placeholder="Automática: {{ number_format(($certificateWorkloadMinutes ?? 0) / 60, 1, ',', '.') }}h pela soma das aulas"
+                                   class="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs text-slate-800 focus:outline-none focus:border-blue-500">
+                        </label>
+                    </div>
+
+                    <!-- Prévia ao vivo -->
+                    <div>
+                        <span class="text-xs font-semibold text-slate-700">Prévia ao vivo</span>
+                        @php
+                            $previewDark = $certificate_preset !== 'instrutor-destaque' && $certificate_preset !== 'corporativo-limpo';
+                        @endphp
+                        <div class="mt-2 rounded-2xl border {{ $previewDark ? 'bg-[#0b0f19] border-indigo-500/60 text-white' : 'bg-white border-blue-200 text-slate-900' }} p-5 sm:p-7 text-center shadow-sm overflow-hidden">
+                            <div class="text-[11px] font-extrabold tracking-[0.3em] {{ $previewDark ? 'text-indigo-400' : 'text-blue-600' }}">ALVORA</div>
+                            <div class="text-[10px] uppercase tracking-widest {{ $previewDark ? 'text-slate-400' : 'text-slate-500' }} mt-1">
+                                {{ $certificate_issuer_name ?: ($ownership_context === 'independent' ? auth()->user()->name : ($companyName ?? 'Sua empresa')) }} • Plataforma Alvora
+                            </div>
+                            <div class="text-lg sm:text-xl font-bold uppercase tracking-widest mt-4">Certificado de Conclusão</div>
+                            <div class="text-xs {{ $previewDark ? 'text-slate-400' : 'text-slate-500' }} mt-3">Certificamos que</div>
+                            <div class="text-xl sm:text-2xl font-bold {{ $previewDark ? 'text-sky-400' : 'text-blue-600' }} mt-1 break-words">Maria Silva Santos</div>
+                            <p class="text-xs sm:text-sm {{ $previewDark ? 'text-slate-300' : 'text-slate-600' }} mt-3 leading-relaxed max-w-xl mx-auto">
+                                concluiu o curso <strong>"{{ $title ?: 'Nome do seu curso' }}"</strong>,
+                                com carga horária de {{ $certificate_workload_hours !== '' ? $certificate_workload_hours.'h' : number_format(($certificateWorkloadMinutes ?? 0) / 60, 1, ',', '.').'h' }}.
+                            </p>
+                            <div class="text-[10px] font-mono {{ $previewDark ? 'text-slate-500' : 'text-slate-400' }} mt-4">
+                                Código ALV-{{ date('Y') }}-XXXXXX • Verificação com QR Code
+                            </div>
+                        </div>
+                    </div>
+
+                    <a href="{{ route('instructor.certificate-templates.index') }}"
+                       class="text-xs font-semibold text-blue-600 hover:text-blue-700 underline self-start">
+                        Personalizar avançado (editor visual) — opcional
+                    </a>
+                @endif
             </div>
 
             <!-- Botão Salvar -->

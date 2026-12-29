@@ -53,10 +53,17 @@
                             </div>
                         </div>
 
-                        <a href="{{ route('student.player', ['course' => $quiz->course->slug]) }}"
-                           class="inline-flex items-center justify-center px-4 py-2.5 rounded-xl border border-green-600 text-green-700 bg-white hover:bg-green-50 font-medium text-[14px] transition-colors shrink-0">
-                            Voltar ao Curso
-                        </a>
+                        @if(!empty($certificateRequirements['certificate']))
+                            <a href="{{ route('student.certificates') }}"
+                               class="inline-flex items-center justify-center px-4 py-2.5 rounded-xl bg-edtech-blue hover:bg-edtech-blue-hover text-white font-semibold text-[14px] transition-colors shrink-0 min-h-[44px]">
+                                Ver meu certificado 🎓
+                            </a>
+                        @elseif(!empty($certificateRequirements['next_url']))
+                            <a href="{{ $certificateRequirements['next_url'] }}"
+                               class="inline-flex items-center justify-center px-4 py-2.5 rounded-xl border border-green-600 text-green-700 bg-white hover:bg-green-50 font-medium text-[14px] transition-colors shrink-0 min-h-[44px]">
+                                {{ $certificateRequirements['next_step'] }}
+                            </a>
+                        @endif
                     </div>
                 @else
                     <!-- FAIL BANNER -->
@@ -70,7 +77,8 @@
                                     <span class="text-[20px] font-semibold text-red-600 leading-tight">Não aprovado</span>
                                 </div>
                                 <p class="text-[14px] text-edtech-muted mt-0.5">
-                                    Você obteve {{ $score }}% de aproveitamento.
+                                    Você obteve {{ $score }}% de aproveitamento. A nota mínima é {{ $quiz->passing_score }}%.
+                                    Revise as aulas do curso e tente de novo, sem pressa.
                                 </p>
                             </div>
                         </div>

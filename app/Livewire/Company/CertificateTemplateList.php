@@ -66,21 +66,24 @@ class CertificateTemplateList extends Component
         }
 
         $companyId = $user->company_id;
-        if (empty($companyId) && !$user->isAlvoraAdmin()) {
-            $this->addError('newTemplateName', 'Apenas usuários vinculados a uma empresa corporativa podem criar templates.');
-            $this->dispatch('toast', message: 'Usuário sem vínculo corporativo ativo.', type: 'error');
+        // Fase 11: instrutor independente aprovado cria template próprio.
+        $isIndependentInstructor = empty($companyId) && $user->isApprovedIndependentInstructor();
+        if (empty($companyId) && !$user->isAlvoraAdmin() && !$isIndependentInstructor) {
+            $this->addError('newTemplateName', 'Seu perfil de instrutor ainda não está aprovado para criar templates.');
+            $this->dispatch('toast', message: 'Perfil de instrutor pendente de aprovação.', type: 'error');
             return;
         }
 
         try {
-            $template = DB::transaction(function () use ($user, $companyId, $resolver) {
+            $template = DB::transaction(function () use ($user, $companyId, $resolver, $isIndependentInstructor) {
                 // Obtém o schema inicial a partir do padrão institucional da ALVORA
                 $initialSchema = $resolver->getDefaultSchema();
                 $initialSchema['name'] = $this->newTemplateName;
 
                 // Cria o template sob o TenantScope (injetando automaticamente company_id)
-                $template = CertificateTemplate::create([
+                $template = CertificateTemplate::withoutGlobalScopes()->create([
                     'company_id' => $companyId,
+                    'owner_user_id' => $isIndependentInstructor ? $user->id : null,
                     'name' => $this->newTemplateName,
                     'description' => $this->newTemplateDescription ?: null,
                     'status' => 'draft',
@@ -123,8 +126,10 @@ class CertificateTemplateList extends Component
 
         $sourceTemplate = CertificateTemplate::findOrFail($templateId);
 
-        // Autoriza acesso de tenant
-        if (!$user->isAlvoraAdmin() && $sourceTemplate->company_id !== $user->company_id) {
+        // Autoriza acesso do dono (empresa ou instrutor)
+        if (!$user->isAlvoraAdmin()
+            && $sourceTemplate->company_id !== $user->company_id
+            && (int) ($sourceTemplate->owner_user_id ?? 0) !== (int) $user->id) {
             $this->dispatch('toast', message: 'Acesso não autorizado.', type: 'error');
             return;
         }
@@ -139,8 +144,9 @@ class CertificateTemplateList extends Component
 
         try {
             $newTemplate = DB::transaction(function () use ($user, $sourceTemplate, $newName, $schema) {
-                $newTemplate = CertificateTemplate::create([
+                $newTemplate = CertificateTemplate::withoutGlobalScopes()->create([
                     'company_id' => $sourceTemplate->company_id,
+                    'owner_user_id' => $sourceTemplate->owner_user_id,
                     'name' => $newName,
                     'description' => $sourceTemplate->description ? "{$sourceTemplate->description} (Duplicado)" : null,
                     'status' => 'draft',
@@ -178,8 +184,11 @@ class CertificateTemplateList extends Component
             return;
         }
 
-        // Desmarca outros templates da mesma empresa
-        CertificateTemplate::where('company_id', $template->company_id)
+        // Desmarca outros templates do mesmo dono (empresa ou instrutor)
+        CertificateTemplate::withoutGlobalScopes()
+            ->when($template->owner_user_id,
+                fn ($q) => $q->where('owner_user_id', $template->owner_user_id),
+                fn ($q) => $q->where('company_id', $template->company_id))
             ->where('id', '!=', $template->id)
             ->update(['is_default' => false]);
 
@@ -220,7 +229,9 @@ class CertificateTemplateList extends Component
 
         $template = CertificateTemplate::findOrFail($templateId);
 
-        if (!$user->isAlvoraAdmin() && $template->company_id !== $user->company_id) {
+        if (!$user->isAlvoraAdmin()
+            && $template->company_id !== $user->company_id
+            && (int) ($template->owner_user_id ?? 0) !== (int) $user->id) {
             $this->dispatch('toast', message: 'Acesso não autorizado.', type: 'error');
             return;
         }
@@ -238,8 +249,17 @@ class CertificateTemplateList extends Component
         $user = Auth::user();
         $companyId = $user?->company_id;
 
-        // 1. Templates da empresa do usuário (escopados rigorosamente pelo TenantScope)
-        $templatesQuery = CertificateTemplate::with(['versions', 'activeVersion'])
+        // 1. Templates do dono: empresa, instrutor independente ou admin (tudo)
+        $templatesQuery = CertificateTemplate::withoutGlobalScopes()
+            ->with(['versions', 'activeVersion'])
+            ->when(!$user?->isAlvoraAdmin(), function ($q) use ($user, $companyId) {
+                $q->where(function ($sub) use ($user, $companyId) {
+                    if ($companyId) {
+                        $sub->where('company_id', $companyId);
+                    }
+                    $sub->orWhere('owner_user_id', $user?->id);
+                });
+            })
             ->when($this->search, function ($q) {
                 $q->where(function ($sub) {
                     $sub->where('name', 'like', "%{$this->search}%")
@@ -261,6 +281,7 @@ class CertificateTemplateList extends Component
         // 3. Objeto do template padrão global ALVORA (apenas para exibição institucional informativa)
         $globalTemplate = CertificateTemplate::withoutGlobalScope(\App\Models\Scopes\TenantScope::class)
             ->whereNull('company_id')
+            ->whereNull('owner_user_id')
             ->where('is_default', true)
             ->first();
 

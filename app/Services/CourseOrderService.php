@@ -314,5 +314,8 @@ class CourseOrderService
                 ->whereKey($order->enrollment_id)
                 ->update(['status' => 'refunded']);
         }
+
+        // Fase 11: reembolso/chargeback revoga o certificado daquela compra.
+        app(CertificateService::class)->revokeForOrder($order);
     }
 }

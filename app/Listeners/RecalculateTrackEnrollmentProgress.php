@@ -26,6 +26,15 @@ class RecalculateTrackEnrollmentProgress implements ShouldHandleEventsAfterCommi
 
         foreach ($trackEnrollments as $trackEnrollment) {
             $trackEnrollment->updateConsolidatedProgress();
+
+            if ($trackEnrollment->progress_percent >= 100) {
+                try {
+                    app(\App\Services\CertificateService::class)
+                        ->issueTrackIfEligible($trackEnrollment);
+                } catch (\Throwable) {
+                    // Certificado de trilha nunca quebra o progresso.
+                }
+            }
         }
     }
 }

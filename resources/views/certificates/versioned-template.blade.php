@@ -68,6 +68,12 @@
             <div class="canvas-border-inner" style="z-index: 5;"></div>
         @endif
 
+        @if(!empty($qrCodeSvg))
+            <div style="position: absolute; right: 48px; bottom: 48px; z-index: 20; background: #ffffff; padding: 6px; border-radius: 8px;">
+                <img src="{{ $qrCodeSvg }}" width="84" height="84" alt="QR Code de verificação">
+            </div>
+        @endif
+
         @foreach ($compiled['elements'] as $element)
             <div id="elem-{{ $element['id'] }}"
                  class="canvas-element"

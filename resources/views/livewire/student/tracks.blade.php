@@ -226,7 +226,12 @@
                                                         </span>
                                                     </div>
                                                     <div class="flex items-center gap-2 shrink-0">
-                                                        @if ($isCourseDone)
+                                                        @if (($certificatesByCourse ?? collect())->has($course->id))
+                                                            <span class="text-[13px] font-semibold text-alvora-emerald flex items-center gap-1">
+                                                                <x-icon name="award" class="w-4 h-4 text-alvora-emerald shrink-0" />
+                                                                Certificado
+                                                            </span>
+                                                        @elseif ($isCourseDone)
                                                             <span class="text-[13px] font-semibold text-alvora-emerald flex items-center gap-1">
                                                                 <x-icon name="check-circle" class="w-4 h-4 text-alvora-emerald shrink-0" />
                                                                 Concluído
@@ -256,6 +261,34 @@
                                             @endif
                                         @endforeach
                                     </div>
+                                @endif
+                            </div>
+
+                            <!-- Fase 11: certificado final da trilha -->
+                            <div class="border-t border-edtech-border pt-4">
+                                @if (($certificatesByTrack ?? collect())->has($track->id))
+                                    <a href="{{ route('student.certificates') }}"
+                                       class="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 transition-colors">
+                                        <span class="text-[14px] font-semibold text-emerald-800 flex items-center gap-2">
+                                            <x-icon name="award" class="w-5 h-5 text-emerald-600 shrink-0" />
+                                            Certificado da trilha pronto
+                                        </span>
+                                        <span class="text-[13px] font-semibold text-emerald-700">Ver em Meus Certificados</span>
+                                    </a>
+                                @elseif ($isCompleted)
+                                    <a href="{{ route('student.certificates') }}"
+                                       class="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-edtech-blue-light border border-edtech-border hover:border-edtech-blue transition-colors">
+                                        <span class="text-[14px] font-semibold text-edtech-text flex items-center gap-2">
+                                            <x-icon name="award" class="w-5 h-5 text-edtech-blue shrink-0" />
+                                            Trilha concluída — veja o que falta para o certificado
+                                        </span>
+                                        <x-icon name="chevron-right" class="w-4 h-4 text-edtech-muted shrink-0" />
+                                    </a>
+                                @else
+                                    <p class="text-[13px] text-edtech-muted flex items-center gap-2">
+                                        <x-icon name="award" class="w-4 h-4 text-edtech-muted shrink-0" />
+                                        Ao concluir todos os cursos, você recebe o certificado final da trilha automaticamente.
+                                    </p>
                                 @endif
                             </div>
                         </article>

@@ -53,11 +53,19 @@
                     </a>
                     @endif
 
-                    <!-- Templates de Certificados -->
-                    <a class="flex items-center justify-between px-space-sm py-2 rounded-lg font-body-md text-body-md transition-colors {{ request()->routeIs('instructor.certificate-templates.*') ? 'bg-primary-container text-on-primary font-semibold shadow-sm' : 'text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface' }}" href="{{ route('instructor.certificate-templates.index') }}">
+                    <!-- Certificados emitidos -->
+                    <a class="flex items-center justify-between px-space-sm py-2 rounded-lg font-body-md text-body-md transition-colors {{ request()->routeIs('instructor.certificates') ? 'bg-primary-container text-on-primary font-semibold shadow-sm' : 'text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface' }}" href="{{ route('instructor.certificates') }}">
                         <div class="flex items-center gap-space-sm">
                             <x-icon name="award-fill" class="w-5 h-5 shrink-0" />
-                            <span>Certificados</span>
+                            <span>Certificados emitidos</span>
+                        </div>
+                    </a>
+
+                    <!-- Modelos de Certificados -->
+                    <a class="flex items-center justify-between px-space-sm py-2 rounded-lg font-body-md text-body-md transition-colors {{ request()->routeIs('instructor.certificate-templates.*') ? 'bg-primary-container text-on-primary font-semibold shadow-sm' : 'text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface' }}" href="{{ route('instructor.certificate-templates.index') }}">
+                        <div class="flex items-center gap-space-sm">
+                            <x-icon name="award" class="w-5 h-5 shrink-0" />
+                            <span>Modelos de certificado</span>
                         </div>
                     </a>
                 @endif

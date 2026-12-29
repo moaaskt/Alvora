@@ -23,6 +23,8 @@ class VersionedCertificateRenderer
             'certificate' => $certificate,
             'version' => $version,
             'compiled' => $compiledData,
+            'qrCodeSvg' => app(QrCodeService::class)->dataUri(
+                url('/validar-certificado/'.($certificate->validation_code ?? '')), 120),
         ]);
 
         $pdf->setPaper('a4', 'landscape');
@@ -166,6 +168,7 @@ class VersionedCertificateRenderer
             '{{student_name}}' => htmlspecialchars($studentName, ENT_QUOTES, 'UTF-8'),
             '{{course_title}}' => htmlspecialchars($courseTitle, ENT_QUOTES, 'UTF-8'),
             '{{company_name}}' => htmlspecialchars($companyName, ENT_QUOTES, 'UTF-8'),
+            '{{issuer_name}}' => htmlspecialchars($certificate->issuer_name ?? $companyName, ENT_QUOTES, 'UTF-8'),
             '{{workload}}' => htmlspecialchars($workload, ENT_QUOTES, 'UTF-8'),
             '{{issued_date}}' => htmlspecialchars($issuedDate, ENT_QUOTES, 'UTF-8'),
             '{{validation_code}}' => htmlspecialchars($validationCode, ENT_QUOTES, 'UTF-8'),

@@ -3,6 +3,8 @@
 namespace App\Services;
 
 use App\Models\CertificateTemplate;
+use App\Models\Course;
+use App\Models\LearningTrack;
 use App\Models\CertificateTemplateVersion;
 use App\Models\Scopes\TenantScope;
 use Illuminate\Support\Facades\DB;
@@ -37,6 +39,7 @@ class CertificateTemplateResolver
         // 2. Fallback: busca template global da plataforma ALVORA (company_id is null)
         $globalTemplate = CertificateTemplate::withoutGlobalScope(TenantScope::class)
             ->whereNull('company_id')
+            ->whereNull('owner_user_id')
             ->where('status', 'active')
             ->whereHas('activeVersion')
             ->where('is_default', true)
@@ -48,6 +51,185 @@ class CertificateTemplateResolver
 
         // 3. Auto-recuperação idempotente: garante a existência do template padrão global
         return $this->ensureDefaultTemplate();
+    }
+
+
+    /**
+     * Fase 11 — resolução previsível por curso:
+     * modelo do curso → padrão do instrutor/empresa → Alvora.
+     */
+    public function resolveForCourse(Course $course): ?CertificateTemplateVersion
+    {
+        if ($course->certificate_template_id) {
+            $version = $this->activeVersionOfTemplate((int) $course->certificate_template_id);
+            if ($version) {
+                return $version;
+            }
+        }
+
+        if ($course->isIndependent()) {
+            $instructorTemplate = CertificateTemplate::withoutGlobalScopes()
+                ->where('owner_user_id', $course->instructor_id)
+                ->whereNull('company_id')
+                ->where('status', 'active')
+                ->whereHas('activeVersion')
+                ->orderByDesc('is_default')->latest('id')->first();
+            if ($instructorTemplate?->activeVersion) {
+                return $instructorTemplate->activeVersion;
+            }
+
+            return $this->resolveActiveTemplate(null);
+        }
+
+        return $this->resolveActiveTemplate($course->company_id);
+    }
+
+    public function resolveForTrack(LearningTrack $track): ?CertificateTemplateVersion
+    {
+        if ($track->certificate_template_id) {
+            $version = $this->activeVersionOfTemplate((int) $track->certificate_template_id);
+            if ($version) {
+                return $version;
+            }
+        }
+
+        return $this->resolveActiveTemplate($track->company_id);
+    }
+
+    public function activeVersionOfTemplate(int $templateId): ?CertificateTemplateVersion
+    {
+        return CertificateTemplate::withoutGlobalScopes()
+            ->whereKey($templateId)
+            ->where('status', 'active')
+            ->first()?->activeVersion;
+    }
+
+    /**
+     * Modelos prontos da Fase 11: bonito por padrão, personalizar é opcional.
+     * Cada preset é um schema do editor versionado existente.
+     *
+     * @return array<string, array{label:string, description:string, schema:array}>
+     */
+    public function presets(): array
+    {
+        $base = $this->getDefaultSchema();
+
+        $instructor = $base;
+        $instructor['name'] = 'Instrutor em destaque';
+        $instructor['background'] = ['color' => '#ffffff'];
+        $instructor['border'] = ['color' => '#2563eb', 'width' => 3, 'style' => 'solid', 'padding' => 10];
+        foreach ($instructor['elements'] as &$element) {
+            $element['style']['color'] = match ($element['id']) {
+                'brand_logo', 'student_name' => '#2563eb',
+                'certificate_title' => '#0f172a',
+                'course_description' => '#334155',
+                default => '#64748b',
+            };
+            if ($element['id'] === 'brand_subtitle') {
+                $element['content'] = '{{issuer_name}} • Plataforma Alvora';
+            }
+            if ($element['id'] === 'course_description') {
+                $element['content'] = 'Concluiu com aproveitamento o curso "{{course_title}}", cumprindo toda a grade curricular e as avaliações exigidas, totalizando {{workload}} de carga horária.';
+            }
+            if ($element['id'] === 'signature_company') {
+                $element['content'] = "{{issuer_name}}\nInstrutor responsável";
+            }
+            if ($element['id'] === 'signature_pedagogy') {
+                $element['content'] = "Coordenação Pedagógica\nPlataforma Alvora";
+            }
+        }
+        unset($element);
+
+        $corporate = $base;
+        $corporate['name'] = 'Corporativo limpo';
+        $corporate['background'] = ['color' => '#f8fafc'];
+        $corporate['border'] = ['color' => '#0f172a', 'width' => 2, 'style' => 'solid', 'padding' => 10];
+        foreach ($corporate['elements'] as &$element) {
+            $element['style']['color'] = match ($element['id']) {
+                'brand_logo' => '#0f172a',
+                'student_name' => '#1d4ed8',
+                'certificate_title' => '#0f172a',
+                'course_description' => '#334155',
+                default => '#64748b',
+            };
+            if ($element['id'] === 'brand_subtitle') {
+                $element['content'] = '{{issuer_name}} • Treinamento e desenvolvimento';
+            }
+            if ($element['id'] === 'signature_company') {
+                $element['content'] = "{{issuer_name}}\nRecursos Humanos";
+            }
+        }
+        unset($element);
+
+        $essential = $base;
+        $essential['name'] = 'Alvora Essencial';
+        foreach ($essential['elements'] as &$element) {
+            if ($element['id'] === 'brand_subtitle') {
+                $element['content'] = '{{issuer_name}} • Plataforma Alvora';
+            }
+            if ($element['id'] === 'course_description') {
+                $element['content'] = 'Concluiu com aproveitamento o curso "{{course_title}}", cumprindo toda a grade curricular e as avaliações exigidas, totalizando {{workload}} de carga horária.';
+            }
+            if ($element['id'] === 'signature_company') {
+                $element['content'] = "{{issuer_name}}\nEmissor";
+            }
+            if ($element['id'] === 'signature_pedagogy') {
+                $element['content'] = "Coordenação Pedagógica\nPlataforma Alvora";
+            }
+        }
+        unset($element);
+
+        return [
+            'alvora-essencial' => [
+                'label' => 'Alvora Essencial',
+                'description' => 'Modelo oficial escuro da Alvora, pronto para usar.',
+                'schema' => $essential,
+            ],
+            'instrutor-destaque' => [
+                'label' => 'Instrutor em destaque',
+                'description' => 'Claro e limpo, com o nome do instrutor em evidência.',
+                'schema' => $instructor,
+            ],
+            'corporativo-limpo' => [
+                'label' => 'Corporativo limpo',
+                'description' => 'Sóbrio para empresas, ótimo para imprimir.',
+                'schema' => $corporate,
+            ],
+        ];
+    }
+
+    /**
+     * Cria/publica internamente um modelo pronto para o dono (empresa ou
+     * instrutor) — ele não precisa aprender rascunho/versão/publicação.
+     */
+    public function applyPreset(string $presetKey, ?int $companyId, ?int $ownerUserId, int $createdBy): CertificateTemplate
+    {
+        $preset = $this->presets()[$presetKey] ?? $this->presets()['alvora-essencial'];
+
+        return DB::transaction(function () use ($preset, $companyId, $ownerUserId, $createdBy) {
+            $template = CertificateTemplate::withoutGlobalScopes()->create([
+                'company_id' => $companyId,
+                'owner_user_id' => $ownerUserId,
+                'name' => $preset['label'],
+                'description' => $preset['description'],
+                'status' => 'active',
+                'is_default' => false,
+            ]);
+
+            $schema = $preset['schema'];
+            $schema['name'] = $preset['label'];
+            $this->validator->validate($schema);
+
+            CertificateTemplateVersion::create([
+                'template_id' => $template->id,
+                'version' => 1,
+                'schema_json' => $schema,
+                'status' => 'active',
+                'created_by' => $createdBy,
+            ]);
+
+            return $template->fresh();
+        });
     }
 
     /**

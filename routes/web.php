@@ -12,6 +12,7 @@ use App\Livewire\Admin\Dashboard as AdminDashboard;
 use App\Livewire\Admin\EnrollmentManager;
 use App\Livewire\Admin\OrderManager;
 use App\Livewire\Admin\UserManager;
+use App\Livewire\Certificates\IssuedCertificates;
 use App\Livewire\Company\CertificateTemplateList;
 use App\Livewire\Company\CompanyBilling;
 use App\Livewire\Company\EmployeeManager;
@@ -25,6 +26,7 @@ use App\Livewire\Student\Dashboard as StudentDashboard;
 use App\Livewire\Student\LessonPlayer;
 use App\Livewire\Student\Catalog as StudentCatalog;
 use App\Livewire\Student\QuizRunner;
+use App\Livewire\Student\Certificates as StudentCertificates;
 use App\Livewire\Student\Purchases as StudentPurchases;
 use App\Livewire\Student\Tracks as StudentTracks;
 use Illuminate\Support\Facades\Route;
@@ -205,6 +207,8 @@ Route::middleware(['auth', 'subscription.active'])->group(function () {
     Route::get('/aluno/trilhas', StudentTracks::class)->name('student.tracks');
     Route::get('/aluno/catalogo', StudentCatalog::class)->name('student.catalog');
     Route::get('/aluno/compras', StudentPurchases::class)->name('student.purchases');
+    Route::get('/aluno/certificados', StudentCertificates::class)->name('student.certificates');
+    Route::get('/aluno/certificados/{certificate}/baixar', [CertificateController::class, 'downloadById'])->name('student.certificate.download');
     Route::post('/cursos/{slug}/comprar', [CourseCheckoutController::class, 'store'])
         ->middleware('throttle:20,1')
         ->name('courses.checkout');
@@ -222,6 +226,7 @@ Route::middleware(['auth', 'subscription.active'])->group(function () {
             Route::get('/pendente', [BillingReturnController::class, 'pending'])->name('pending');
             Route::get('/erro', [BillingReturnController::class, 'failure'])->name('failure');
         });
+        Route::get('/certificados', IssuedCertificates::class)->name('company.certificates');
         Route::get('/sala-de-situacao', \App\Livewire\Company\SituationRoom::class)->name('company.situation-room');
         Route::get('/insights-executivos', \App\Livewire\Company\AiExecutiveInsights::class)->name('company.ai-insights');
     });
@@ -252,6 +257,7 @@ Route::middleware(['auth', 'subscription.active'])->group(function () {
         Route::get('/cursos/{course}/editar', CourseEditor::class)->name('courses.edit');
         Route::get('/cursos/{course}/curriculo', CurriculumBuilder::class)->name('courses.curriculum');
         Route::get('/certificados', CertificateTemplateList::class)->name('certificates.index');
+        Route::get('/certificados/emitidos', IssuedCertificates::class)->name('certificates.issued');
         Route::get('/usuarios', UserManager::class)->name('users.index');
         Route::get('/usuarios/administradores', UserManager::class)->name('users.admins');
         Route::get('/usuarios/instrutores', UserManager::class)->name('users.instructors');
@@ -268,6 +274,7 @@ Route::middleware(['auth', 'subscription.active'])->group(function () {
         Route::get('/cursos/{course}/quizzes/{quiz}/editar', QuizEditor::class)->name('courses.quizzes.edit');
         Route::get('/quizzes/{quiz}/editar', QuizEditor::class)->name('quizzes.edit');
         Route::get('/vendas', InstructorSales::class)->name('sales');
+        Route::get('/certificados', IssuedCertificates::class)->name('certificates');
     });
 
     // Central de Configurações do Usuário (Navegação interna no Dashboard)

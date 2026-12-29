@@ -152,10 +152,20 @@ class Tracks extends Component
             ->get()
             ->keyBy('course_id');
 
+        // Fase 11: certificados válidos por curso e o final da trilha.
+        $validCertificates = \App\Models\Certificate::withoutGlobalScopes()
+            ->where('user_id', $user->id)
+            ->where('status', \App\Models\Certificate::STATUS_ISSUED)
+            ->get();
+        $certificatesByCourse = $validCertificates->whereNotNull('course_id')->keyBy('course_id');
+        $certificatesByTrack = $validCertificates->whereNotNull('learning_track_id')->keyBy('learning_track_id');
+
         return view('livewire.student.tracks', [
             'hasAnyTracks' => $hasAnyTracks,
             'trackEnrollments' => $trackEnrollments,
             'courseEnrollments' => $courseEnrollments,
+            'certificatesByCourse' => $certificatesByCourse,
+            'certificatesByTrack' => $certificatesByTrack,
         ]);
     }
 }

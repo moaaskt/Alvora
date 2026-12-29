@@ -17,3 +17,19 @@ Schedule::job(new CalculateEvasionRiskJob)
     ->withoutOverlapping()
     ->onOneServer()
     ->name('recalculo-score-evasao');
+
+// Fase 11 — rede de segurança: emite certificados de quem já concluiu e
+// ainda não recebeu (ex.: quiz aprovado antes do gatilho existir).
+Artisan::command('certificates:reconcile', function (\App\Services\CertificateService $service) {
+    $result = $service->reconcileEligible();
+    $this->info("Certificados emitidos: {$result['issued']} · ignorados: {$result['skipped']}");
+    foreach ($result['errors'] as $error) {
+        $this->warn($error);
+    }
+})->purpose('Emitir certificados pendentes de alunos elegíveis');
+
+Schedule::command('certificates:reconcile')
+    ->dailyAt('03:00')
+    ->withoutOverlapping()
+    ->onOneServer()
+    ->name('reconciliacao-certificados');

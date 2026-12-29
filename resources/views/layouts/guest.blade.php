@@ -1,10 +1,11 @@
-@props(['title' => null, 'description' => null, 'theme' => 'dark', 'hideNav' => false])
+@props(['title' => null, 'description' => null, 'theme' => 'dark', 'hideNav' => false, 'noindex' => false])
 <!DOCTYPE html>
 <html lang="pt-BR" class="{{ $theme === 'editorial' ? 'light scroll-smooth' : 'dark scroll-smooth' }}">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
+    @if($noindex)<meta name="robots" content="noindex, nofollow">@endif
     <script>document.documentElement.classList.add('js');</script>
 
     <title>{{ $title ?? 'ALVORA — Plataforma de Treinamento Corporativo B2B com IA' }}</title>

@@ -42,6 +42,10 @@ class Course extends Model
         'reviewed_by_id',
         'reviewed_at',
         'review_notes',
+        'certificate_enabled',
+        'certificate_template_id',
+        'certificate_workload_minutes',
+        'certificate_issuer_name',
     ];
 
     protected function casts(): array
@@ -50,6 +54,8 @@ class Course extends Model
             'price_cents' => 'integer',
             'commission_rate_bps' => 'integer',
             'reviewed_at' => 'datetime',
+            'certificate_enabled' => 'boolean',
+            'certificate_workload_minutes' => 'integer',
         ];
     }
 
@@ -229,6 +235,19 @@ class Course extends Model
     public function certificates(): HasMany
     {
         return $this->hasMany(Certificate::class);
+    }
+
+    public function certificateTemplate(): BelongsTo
+    {
+        return $this->belongsTo(CertificateTemplate::class, 'certificate_template_id')
+            ->withoutGlobalScopes();
+    }
+
+    /** Carga horária do certificado: configurada ou soma das aulas. */
+    public function certificateWorkloadMinutes(): int
+    {
+        return (int) ($this->certificate_workload_minutes
+            ?: $this->lessons()->sum('duration_minutes'));
     }
 
     /**
