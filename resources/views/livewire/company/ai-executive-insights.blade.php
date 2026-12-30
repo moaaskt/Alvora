@@ -81,12 +81,12 @@
                 </div>
                 <div class="my-3">
                     <div class="font-stat-value text-stat-value text-on-surface font-bold tracking-tight">
-                        +{{ $metrics['roiPercent'] ?? 248 }}%
+                        {{ ($metrics['roiPercent'] ?? 0) > 0 ? '+' : '' }}{{ $metrics['roiPercent'] ?? 0 }}%
                     </div>
                 </div>
                 <div class="flex items-center justify-between pt-1">
                     <span class="inline-flex items-center px-2 py-0.5 rounded-full font-label-sm text-label-sm font-semibold bg-tertiary-fixed text-on-tertiary-fixed-variant">
-                        R$ {{ number_format($metrics['grossSavings'] ?? 36000, 0, ',', '.') }} economizados
+                        {{ $metrics['returnedCount'] ?? 0 }} retornos medidos pós-intervenção
                     </span>
                 </div>
                 <span class="font-body-sm text-body-sm text-on-surface-variant mt-2 block">Prevenção preditiva de turnover</span>
@@ -104,15 +104,15 @@
                 </div>
                 <div class="my-3">
                     <div class="font-stat-value text-stat-value text-on-surface font-bold tracking-tight">
-                        {{ $metrics['completionRate'] ?? 78.4 }}%
+                        {{ $metrics['completionRate'] ?? 0 }}%
                     </div>
                 </div>
                 <div class="flex items-center justify-between pt-1">
                     <span class="inline-flex items-center px-2 py-0.5 rounded-full font-label-sm text-label-sm font-semibold bg-primary-fixed text-on-primary-fixed-variant">
-                        {{ ($metrics['completionRate'] ?? 0) >= 70 ? '+5.1 pp vs mês anterior' : 'Acompanhamento ativo' }}
+                        Progresso médio das matrículas
                     </span>
                 </div>
-                <span class="font-body-sm text-body-sm text-on-surface-variant mt-2 block">{{ $metrics['completedLessons'] ?? 142 }} aulas corporativas concluídas</span>
+                <span class="font-body-sm text-body-sm text-on-surface-variant mt-2 block">{{ $metrics['completedLessons'] ?? 0 }} aulas corporativas concluídas</span>
             </div>
 
             <!-- Card 3: Colaboradores em Segurança (contém assertSee('Total Colaboradores')) -->
@@ -298,26 +298,26 @@
                         <h2 class="font-headline-sm text-headline-sm text-on-surface font-bold">Matemática do ROI: Custos Evitados vs Investimento</h2>
                         <span class="font-label-sm text-label-sm px-2 py-0.5 rounded-full bg-surface-container font-medium text-on-surface-variant">Base Semestral</span>
                     </div>
-                    <p class="font-body-sm text-body-sm text-on-surface-variant">Metodologia auditada com base em custos de substituição e recrutamento especializado.</p>
+                    <p class="font-body-sm text-body-sm text-on-surface-variant">Estimativa com premissa explícita de custo por turnover, aplicada só sobre retornos medidos.</p>
                 </div>
 
                 <!-- Structured Metrics List -->
                 <div class="space-y-3 font-body-md text-body-md">
                     <div class="flex items-center justify-between py-2 px-3 rounded-lg bg-surface-container-low border border-slate-100">
                         <span class="text-on-surface-variant">Investimento Anual no Alvora Corporate</span>
-                        <span class="font-semibold text-on-surface font-mono">R$ {{ number_format($metrics['annualInvestment'] ?? 15480, 2, ',', '.') }} / ano</span>
+                        <span class="font-semibold text-on-surface font-mono">R$ {{ number_format($metrics['annualInvestment'] ?? 0, 2, ',', '.') }} / ano</span>
                     </div>
                     <div class="flex items-center justify-between py-2 px-3 rounded-lg bg-surface-container-low border border-slate-100">
                         <span class="text-on-surface-variant">Custo Médio por Turnover Evitado (Recrutamento + Onboarding)</span>
                         <span class="font-semibold text-on-surface font-mono">R$ {{ number_format($metrics['costPerTurnover'] ?? 12000, 2, ',', '.') }} / colab.</span>
                     </div>
                     <div class="flex items-center justify-between py-2 px-3 rounded-lg bg-surface-container-low border border-slate-100">
-                        <span class="text-on-surface-variant">Colaboradores Salvos da Evasão pela IA (Q1-Q2)</span>
-                        <span class="font-semibold text-primary font-mono">{{ $metrics['savedEmployeesCount'] ?? 3 }} profissionais</span>
+                        <span class="text-on-surface-variant">Retornos medidos após intervenção (atividade em até 7 dias)</span>
+                        <span class="font-semibold text-primary font-mono">{{ $metrics['savedEmployeesCount'] ?? 0 }} retornos</span>
                     </div>
                     <div class="flex items-center justify-between py-2 px-3 rounded-lg bg-surface-container-low border border-slate-100">
                         <span class="text-on-surface-variant">Valor Bruto Poupado em Contratações</span>
-                        <span class="font-bold text-on-surface font-mono">R$ {{ number_format($metrics['grossSavings'] ?? 36000, 2, ',', '.') }}</span>
+                        <span class="font-bold text-on-surface font-mono">R$ {{ number_format($metrics['grossSavings'] ?? 0, 2, ',', '.') }}</span>
                     </div>
                 </div>
 
@@ -325,8 +325,8 @@
                 <div class="p-4 rounded-xl bg-tertiary-fixed/30 border border-tertiary-fixed/50 flex items-center justify-between">
                     <div class="space-y-0.5">
                         <span class="font-label-sm text-label-sm uppercase tracking-wider text-on-tertiary-fixed-variant font-bold">Resultado Financeiro Líquido</span>
-                        <div class="font-headline-md text-headline-md text-on-tertiary-fixed font-bold">R$ {{ number_format($metrics['netSavings'] ?? 20520, 2, ',', '.') }} poupados</div>
-                        <span class="font-body-sm text-body-sm text-on-tertiary-fixed-variant">Retorno de investimento auditado: <strong>+{{ $metrics['roiPercent'] ?? 248 }}%</strong></span>
+                        <div class="font-headline-md text-headline-md text-on-tertiary-fixed font-bold">R$ {{ number_format($metrics['netSavings'] ?? 0, 2, ',', '.') }} (estimativa sobre retorno medido)</div>
+                        <span class="font-body-sm text-body-sm text-on-tertiary-fixed-variant">ROI estimado sobre retorno medido: <strong>{{ ($metrics['roiPercent'] ?? 0) > 0 ? '+' : '' }}{{ $metrics['roiPercent'] ?? 0 }}%</strong></span>
                     </div>
                     <div class="w-12 h-12 rounded-xl bg-tertiary text-on-tertiary flex items-center justify-center shadow-xs">
                         <span class="material-symbols-outlined text-[26px]">savings</span>
@@ -339,9 +339,9 @@
                 <div class="space-y-1">
                     <div class="flex items-center justify-between">
                         <h2 class="font-headline-sm text-headline-sm text-on-surface font-bold">Cenário Convencional (LMS Legado) vs Alvora AI</h2>
-                        <span class="font-label-sm text-label-sm px-2 py-0.5 rounded-full bg-secondary-container text-on-secondary-container font-semibold">Benchmark ABED</span>
+                        <span class="font-label-sm text-label-sm px-2 py-0.5 rounded-full bg-secondary-container text-on-secondary-container font-semibold">Dado real da empresa</span>
                     </div>
-                    <p class="font-body-sm text-body-sm text-on-surface-variant">Comparativo de capital desperdiçado por evasão não mitigada.</p>
+                    <p class="font-body-sm text-body-sm text-on-surface-variant">Risco atual e retorno medido das intervenções, sem benchmark inventado.</p>
                 </div>
 
                 <!-- Visual Bars Breakdown -->
@@ -349,30 +349,30 @@
                     <!-- Barra Cenário Legado -->
                     <div class="space-y-2">
                         <div class="flex justify-between items-baseline font-body-sm text-body-sm">
-                            <span class="text-on-surface font-medium">LMS Tradicional (41.6% evasão de mercado)</span>
-                            <span class="font-mono font-bold text-error">R$ 48.000 desperdiçados</span>
+                            <span class="text-on-surface font-medium">Matrículas corporativas em risco alto hoje</span>
+                            <span class="font-mono font-bold text-error">{{ $metrics['highRiskCount'] ?? 0 }} matrículas</span>
                         </div>
                         <div class="w-full h-4 bg-surface-container rounded-full overflow-hidden p-0.5">
-                            <div class="h-full bg-error rounded-full transition-all duration-1000" style="width: 80%"></div>
+                            <div class="h-full bg-error rounded-full transition-all duration-1000" style="width: {{ min(100, $metrics['highRiskPercent'] ?? 0) }}%"></div>
                         </div>
                         <div class="flex justify-between text-on-surface-variant font-label-sm text-label-sm">
-                            <span>Perda direta em licenças não aproveitadas e recontratações</span>
-                            <span class="font-semibold">80% do teto</span>
+                            <span>Score ≥ 70 no último recálculo</span>
+                            <span class="font-semibold">{{ $metrics['highRiskPercent'] ?? 0 }}% das avaliadas</span>
                         </div>
                     </div>
 
                     <!-- Barra Alvora AI -->
                     <div class="space-y-2">
                         <div class="flex justify-between items-baseline font-body-sm text-body-sm">
-                            <span class="text-on-surface font-medium">Alvora AI People Analytics (Evasão contida em 7.9%)</span>
-                            <span class="font-mono font-bold text-tertiary">R$ {{ number_format(($metrics['annualInvestment'] ?? 15480) * 0.77, 2, ',', '.') }} (Investimento + Custo residual)</span>
+                            <span class="text-on-surface font-medium">Intervenções que geraram retorno</span>
+                            <span class="font-mono font-bold text-tertiary">{{ $metrics['returnedCount'] ?? 0 }} de {{ $metrics['deliveredCount'] ?? 0 }} entregues</span>
                         </div>
                         <div class="w-full h-4 bg-surface-container rounded-full overflow-hidden p-0.5">
-                            <div class="h-full bg-tertiary rounded-full transition-all duration-1000" style="width: 25%"></div>
+                            <div class="h-full bg-tertiary rounded-full transition-all duration-1000" style="width: {{ min(100, $metrics['returnRate'] ?? 0) }}%"></div>
                         </div>
                         <div class="flex justify-between text-on-surface-variant font-label-sm text-label-sm">
-                            <span>Retenção pró-ativa com monitoramento em tempo real</span>
-                            <span class="font-semibold text-tertiary">25% do teto</span>
+                            <span>Atividade em até 7 dias após a intervenção</span>
+                            <span class="font-semibold text-tertiary">{{ $metrics['returnRate'] ?? 0 }}% de retorno</span>
                         </div>
                     </div>
                 </div>

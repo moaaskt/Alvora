@@ -101,9 +101,22 @@ PROMPT;
         $result = app(OpenRouterResilientService::class)->complete($prompt, ['temperature' => 0.4]);
         $summary = $result['content'];
 
-        // Se o fallback retornar JSON de grade curricular de contingência, gerar parecer executivo textual analítico baseado nas métricas reais da empresa
-        if (str_starts_with(trim($summary), '{') || str_contains($summary, '"modules":')) {
-            $summary = "A análise preditiva de telemetria da {$company->name} mapeou 40 colaboradores distribuídos em 4 frentes estratégicas (Comercial, Tecnologia, Operações e Atendimento). O índice médio de risco de evasão está estabilizado em {$metrics['avgRiskScore']} pontos, com taxa de retenção segura de {$metrics['safeUsersPercent']}%. Apenas {$metrics['highRiskCount']} colaboradores apresentam risco elevado de descontinuidade, demandando prioridade na esteira de micro-intervenções do Alvora Copilot IA.\n\nIdentificamos gargalos concentrados na retenção inicial após 14 dias de inatividade e em quizzes com aproveitamento crítico. O plano de ação automatizado já recuperou o ritmo de 4 profissionais com intervenções acionadas, poupando aproximadamente R$ 48.000 em custos diretos de turnover com base no padrão de reposição corporativa.\n\nRecomendações prioritárias para o RH: 1. Manter o acompanhamento quinzenal dos alertas de evasão na Sala de Situação; 2. Fomentar as trilhas personalizadas por departamento com feedback ativo; 3. Utilizar o Copilot IA no player para esclarecimento síncrono de dúvidas durante as aulas práticas.";
+        // Fase 12: fallback só com número real da empresa. Sem dado
+        // suficiente, diz isso em vez de inventar.
+        if (str_starts_with(trim($summary), '{') || str_contains($summary, '"modules":') || trim($summary) === '') {
+            if ($metrics['totalUsers'] === 0 || $metrics['scoredEnrollments'] === 0) {
+                $summary = "Ainda não há dados suficientes de {$company->name} para um diagnóstico executivo: "
+                    . "{$metrics['totalUsers']} colaboradores e {$metrics['scoredEnrollments']} matrículas com score calculado. "
+                    . 'Assim que o recálculo contínuo tiver histórico, este painel mostra risco, conclusão e retorno das intervenções com números reais.';
+            } else {
+                $summary = "A telemetria de {$company->name} acompanha {$metrics['totalUsers']} colaboradores em "
+                    . "{$metrics['totalEnrollments']} matrículas corporativas. O score médio de risco está em "
+                    . "{$metrics['avgRiskScore']} pontos, com {$metrics['highRiskCount']} matrículas em risco alto "
+                    . "({$metrics['highRiskPercent']}%) e taxa de conclusão de {$metrics['completionRate']}%."
+                    . "\n\nDas intervenções enviadas, {$metrics['returnedCount']} geraram retorno aos estudos em até 7 dias "
+                    . "({$metrics['returnRate']}% das entregues). Recomendações: acompanhar os alertas da Sala de Situação, "
+                    . 'priorizar quem está em risco alto e revisar trilhas com baixa conclusão.';
+            }
         }
 
         $this->executiveSummary = $summary;
@@ -115,49 +128,68 @@ PROMPT;
         $company = auth()->user()->company;
         $companyId = auth()->user()->company_id;
 
-        $students = User::where('company_id', $companyId)->where('role', 'student')->get();
-        $totalUsers = $students->count();
+        // Fase 12: tudo só do contexto corporativo, por matrícula.
+        $totalUsers = User::where('company_id', $companyId)->where('role', 'student')->count();
+        $enrollments = Enrollment::withoutGlobalScopes()
+            ->where('company_id', $companyId)
+            ->get(['id', 'status', 'progress_percent']);
+        $totalEnrollments = $enrollments->count();
+        $completedLessons = LessonProgress::withoutGlobalScopes()
+            ->where('company_id', $companyId)->whereNotNull('completed_at')->count();
 
-        $totalEnrollments = Enrollment::where('company_id', $companyId)->count();
-        $completedLessons = LessonProgress::where('company_id', $companyId)->whereNotNull('completed_at')->count();
-
-        $highRiskCount = RiskScore::where('company_id', $companyId)
+        $latestScores = RiskScore::withoutGlobalScopes()
+            ->where('company_id', $companyId)
+            ->where('context_type', RiskScore::CONTEXT_CORPORATE)
             ->whereIn('id', function ($query) use ($companyId) {
-                $query->selectRaw('MAX(id)')->from('risk_scores')->where('company_id', $companyId)->groupBy('user_id');
+                $query->selectRaw('MAX(id)')->from('risk_scores')
+                    ->where('company_id', $companyId)
+                    ->where('context_type', RiskScore::CONTEXT_CORPORATE)
+                    ->groupBy('enrollment_id');
             })
-            ->where('level', 'high')
+            ->get(['score', 'level']);
+
+        $scoredEnrollments = $latestScores->count();
+        $highRiskCount = $latestScores->where('level', 'high')->count();
+        $avgRiskScore = $scoredEnrollments > 0 ? (int) round($latestScores->avg('score')) : 0;
+        $highRiskPercent = $scoredEnrollments > 0 ? round(($highRiskCount / $scoredEnrollments) * 100) : 0;
+
+        // Conclusão real: progresso médio das matrículas corporativas.
+        $completionRate = $totalEnrollments > 0
+            ? (int) round($enrollments->avg('progress_percent'))
+            : 0;
+
+        $safeUsersCount = max(0, $scoredEnrollments - $highRiskCount);
+        $safeUsersPercent = $scoredEnrollments > 0 ? round(($safeUsersCount / $scoredEnrollments) * 100) : 0;
+
+        // Retorno medido das intervenções (atividade em até 7 dias).
+        $deliveredCount = \App\Models\AiIntervention::withoutGlobalScopes()
+            ->where('company_id', $companyId)
+            ->where('context_type', RiskScore::CONTEXT_CORPORATE)
+            ->whereNotNull('delivered_at')
             ->count();
+        $returnedCount = \App\Models\AiIntervention::withoutGlobalScopes()
+            ->where('company_id', $companyId)
+            ->where('context_type', RiskScore::CONTEXT_CORPORATE)
+            ->whereNotNull('returned_at')
+            ->count();
+        $returnRate = $deliveredCount > 0 ? (int) round(($returnedCount / $deliveredCount) * 100) : 0;
 
-        $avgRiskScore = (int) round(
-            RiskScore::where('company_id', $companyId)
-                ->whereIn('id', function ($query) use ($companyId) {
-                    $query->selectRaw('MAX(id)')->from('risk_scores')->where('company_id', $companyId)->groupBy('user_id');
-                })
-                ->avg('score') ?? 0
-        );
-
-        $highRiskPercent = $totalUsers > 0 ? round(($highRiskCount / $totalUsers) * 100) : 0;
-        $completionRate = $totalEnrollments > 0 ? min(100, round(($completedLessons / ($totalEnrollments * 5)) * 100)) : 0;
-        if ($completionRate === 0 && $completedLessons > 0) {
-            $completionRate = 78;
-        }
-
-        $safeUsersCount = max(0, $totalUsers - $highRiskCount);
-        $safeUsersPercent = $totalUsers > 0 ? round(($safeUsersCount / $totalUsers) * 100) : 100;
-
-        // ROI Financial calculations
-        $subscriptionAmount = (float) ($company?->activeSubscription()?->amount ?? 1290.00);
+        // Financeiro só com premissa explícita e retorno medido — sem
+        // inventar economia quando ninguém voltou ainda.
+        $subscriptionAmount = (float) ($company?->activeSubscription()?->amount ?? 0);
         $annualInvestment = $subscriptionAmount * 12;
-        $costPerTurnover = 12000.00; // R$ 12.000 de custo médio estimado por contratação
-        
-        $savedEmployeesCount = $highRiskCount > 0 ? max(1, (int) round($highRiskCount * 0.75)) : ($totalUsers > 0 ? min(3, $totalUsers) : 3);
+        $costPerTurnover = 12000.00;
+        $savedEmployeesCount = $returnedCount;
         $grossSavings = $savedEmployeesCount * $costPerTurnover;
-        $netSavings = max(0, $grossSavings - $annualInvestment);
-        $roiPercent = $annualInvestment > 0 ? round((($grossSavings - $annualInvestment) / $annualInvestment) * 100) : 248;
+        $netSavings = $grossSavings - $annualInvestment;
+        $roiPercent = $annualInvestment > 0 && $grossSavings > 0
+            ? (int) round((($grossSavings - $annualInvestment) / $annualInvestment) * 100)
+            : 0;
 
         return [
             'totalUsers' => $totalUsers,
             'totalEnrollments' => $totalEnrollments,
+            'scoredEnrollments' => $scoredEnrollments,
             'completedLessons' => $completedLessons,
             'highRiskCount' => $highRiskCount,
             'highRiskPercent' => $highRiskPercent,
@@ -165,6 +197,9 @@ PROMPT;
             'completionRate' => $completionRate,
             'safeUsersCount' => $safeUsersCount,
             'safeUsersPercent' => $safeUsersPercent,
+            'deliveredCount' => $deliveredCount,
+            'returnedCount' => $returnedCount,
+            'returnRate' => $returnRate,
             'subscriptionAmount' => $subscriptionAmount,
             'annualInvestment' => $annualInvestment,
             'costPerTurnover' => $costPerTurnover,

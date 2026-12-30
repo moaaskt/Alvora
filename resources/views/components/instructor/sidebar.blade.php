@@ -51,6 +51,13 @@
                             <span>Minhas Vendas</span>
                         </div>
                     </a>
+                    <!-- Retenção -->
+                    <a class="flex items-center justify-between px-space-sm py-2 rounded-lg font-body-md text-body-md transition-colors {{ request()->routeIs('instructor.retention') ? 'bg-primary-container text-on-primary font-semibold shadow-sm' : 'text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface' }}" href="{{ route('instructor.retention') }}">
+                        <div class="flex items-center gap-space-sm">
+                            <x-icon name="heart-pulse-fill" class="w-5 h-5 shrink-0" />
+                            <span>Retenção</span>
+                        </div>
+                    </a>
                     @endif
 
                     <!-- Certificados emitidos -->

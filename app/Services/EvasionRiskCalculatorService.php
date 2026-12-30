@@ -9,210 +9,375 @@ use App\Models\QuizAttempt;
 use App\Models\RiskScore;
 use App\Models\User;
 use Carbon\Carbon;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Log;
 
+/**
+ * Fase 12 — score de evasão por matrícula/contexto.
+ *
+ * O contexto vem da matrícula (corporativo quando ela tem empresa,
+ * independente quando é compra/curso de instrutor), nunca de
+ * `users.company_id`. Fatores só olham a própria matrícula/curso, pares só
+ * no mesmo curso com turma mínima, e a gravação é idempotente por janela
+ * de cálculo via `dedupe_key` único no banco.
+ */
 class EvasionRiskCalculatorService
 {
+    public const WINDOW_HOURS = 6;
+    public const PEER_MINIMUM = 10;
+    public const GRACE_DAYS_INDEPENDENT = 3;
+
     /**
-     * Weight definitions (total = 100%):
-     * 1. Inactivity (days without login): 35%
-     * 2. Lesson stagnation (days without completing a lesson): 25%
-     * 3. Quiz performance: 20%
-     * 4. Peer deviation (progress vs company average): 20%
+     * Compatibilidade: calcula todas as matrículas ativas do aluno e
+     * devolve o score mais alto (ou um score legado sem matrícula).
      */
     public function calculateForUser(User $user): RiskScore
     {
-        $companyId = $user->company_id;
+        $enrollments = $this->activeEnrollments()
+            ->where('user_id', $user->id)
+            ->get();
 
-        // 1. Inactivity Factor (0 to 100) -> Weight 35%
-        $inactivityScore = $this->calculateInactivityFactor($user);
+        if ($enrollments->isEmpty()) {
+            return $this->calculateLegacyForUser($user);
+        }
 
-        // 2. Lesson Stagnation Factor (0 to 100) -> Weight 25%
-        $stagnationScore = $this->calculateStagnationFactor($user);
+        return $enrollments
+            ->map(fn (Enrollment $enrollment) => $this->calculateForEnrollment($enrollment))
+            ->sortByDesc('score')
+            ->first();
+    }
 
-        // 3. Quiz Performance Factor (0 to 100) -> Weight 20%
-        $quizRiskScore = $this->calculateQuizRiskFactor($user);
+    public function calculateForCompany(Company $company): Collection
+    {
+        $results = collect();
 
-        // 4. Peer Deviation Factor (0 to 100) -> Weight 20%
-        $peerDeviationScore = $this->calculatePeerDeviationFactor($user);
+        $this->activeEnrollments()
+            ->where('company_id', $company->id)
+            ->chunkById(100, function ($enrollments) use ($results) {
+                foreach ($enrollments as $enrollment) {
+                    try {
+                        $results->push($this->calculateForEnrollment($enrollment));
+                    } catch (\Throwable $e) {
+                        Log::warning('Falha ao calcular score de matrícula', [
+                            'enrollment_id' => $enrollment->id,
+                            'error' => $e->getMessage(),
+                        ]);
+                    }
+                }
+            });
 
-        // Weighted total
-        $finalScore = (int) round(
-            ($inactivityScore * 0.35) +
-            ($stagnationScore * 0.25) +
-            ($quizRiskScore * 0.20) +
-            ($peerDeviationScore * 0.20)
-        );
+        return $results;
+    }
 
-        $finalScore = max(0, min(100, $finalScore));
+    public function calculateForEnrollment(Enrollment $enrollment): RiskScore
+    {
+        $enrollment->loadMissing(['user', 'course']);
+        $user = $enrollment->user;
+        $course = $enrollment->course;
+        $contextType = ! empty($enrollment->company_id)
+            ? RiskScore::CONTEXT_CORPORATE
+            : RiskScore::CONTEXT_INDEPENDENT;
+        $instructorId = $contextType === RiskScore::CONTEXT_INDEPENDENT
+            ? $course?->instructor_id
+            : null;
 
-        // Risk Level: low (0-39), medium (40-69), high (70-100)
-        $level = match (true) {
-            $finalScore >= 70 => 'high',
-            $finalScore >= 40 => 'medium',
-            default => 'low',
-        };
+        $this->measureReturns($enrollment);
 
-        $breakdown = [
-            'inactivity' => [
-                'score' => $inactivityScore,
-                'weight' => 35,
-                'weighted' => round($inactivityScore * 0.35, 1),
-            ],
-            'stagnation' => [
-                'score' => $stagnationScore,
-                'weight' => 25,
-                'weighted' => round($stagnationScore * 0.25, 1),
-            ],
-            'quiz' => [
-                'score' => $quizRiskScore,
-                'weight' => 20,
-                'weighted' => round($quizRiskScore * 0.20, 1),
-            ],
-            'peer_deviation' => [
-                'score' => $peerDeviationScore,
-                'weight' => 20,
-                'weighted' => round($peerDeviationScore * 0.20, 1),
-            ],
+        $lessonIds = $course ? $course->lessons()->withoutGlobalScopes()->pluck('id') : collect();
+        $activityAt = $this->lastActivityAt($enrollment, $lessonIds, includeQuiz: false);
+        $enrolledAt = Carbon::parse($enrollment->enrolled_at ?? $enrollment->created_at);
+        $inGrace = $contextType === RiskScore::CONTEXT_INDEPENDENT
+            && $enrolledAt->gt(now()->subDays(self::GRACE_DAYS_INDEPENDENT));
+
+        $inactivity = $this->inactivityFactor($activityAt ?? $enrolledAt);
+        $stagnation = $inGrace ? 0 : $this->stagnationFactor($enrollment, $lessonIds, $enrolledAt);
+        $quiz = $inGrace ? 0 : $this->quizFactor($enrollment);
+        $peer = $this->peerFactor($enrollment);
+
+        // Sem turma mínima comparável, o peso dos pares é redistribuído.
+        $weights = $peer === null
+            ? ['inactivity' => 43.75, 'stagnation' => 31.25, 'quiz' => 25.0, 'peer_deviation' => 0.0]
+            : ['inactivity' => 35.0, 'stagnation' => 25.0, 'quiz' => 20.0, 'peer_deviation' => 20.0];
+
+        $factors = [
+            'inactivity' => $inactivity,
+            'stagnation' => $stagnation,
+            'quiz' => $quiz,
+            'peer_deviation' => $peer ?? 0,
         ];
 
-        $riskScore = RiskScore::create([
-            'company_id' => $companyId,
-            'user_id' => $user->id,
-            'score' => $finalScore,
-            'level' => $level,
-            'breakdown' => $breakdown,
-            'calculated_at' => now(),
-        ]);
+        $finalScore = (int) round(collect($factors)
+            ->map(fn ($score, $key) => $score * $weights[$key] / 100)
+            ->sum());
+        $finalScore = max(0, min(100, $finalScore));
 
-        // Auto trigger autonomous AI intervention and realtime broadcast alert if in high risk
-        if ($finalScore >= 70) {
-            try {
-                event(new \App\Events\EvasionRiskAlertEvent($riskScore));
-            } catch (\Throwable $e) {
-                \Illuminate\Support\Facades\Log::warning("Falha ao transmitir alerta de evasão em tempo real: " . $e->getMessage());
+        $breakdown = collect($factors)->map(fn ($score, $key) => [
+            'score' => $score,
+            'weight' => $weights[$key],
+            'weighted' => round($score * $weights[$key] / 100, 1),
+        ])->all();
+        $breakdown['context'] = [
+            'type' => $contextType,
+            'course_id' => $enrollment->course_id,
+            'grace' => $inGrace,
+            'peer_comparable' => $peer !== null,
+        ];
+
+        $dedupeKey = 'enrollment:' . $enrollment->id . ':' . $this->windowKey();
+
+        $existing = RiskScore::withoutGlobalScopes()->where('dedupe_key', $dedupeKey)->first();
+        if ($existing) {
+            return $existing;
+        }
+
+        try {
+            $riskScore = RiskScore::withoutGlobalScopes()->create([
+                'company_id' => $enrollment->company_id,
+                'user_id' => $user->id,
+                'enrollment_id' => $enrollment->id,
+                'instructor_id' => $instructorId,
+                'context_type' => $contextType,
+                'dedupe_key' => $dedupeKey,
+                'score' => $finalScore,
+                'level' => $this->level($finalScore),
+                'breakdown' => $breakdown,
+                'calculated_at' => now(),
+            ]);
+        } catch (QueryException $e) {
+            // Concorrência: outra execução gravou a mesma janela primeiro.
+            $winner = RiskScore::withoutGlobalScopes()->where('dedupe_key', $dedupeKey)->first();
+            if ($winner) {
+                return $winner;
             }
+            throw $e;
+        }
 
+        if ($finalScore >= 70 && ! $inGrace) {
+            $this->alertIfDue($riskScore);
             try {
                 app(EvasionInterventionService::class)->triggerForRiskScore($riskScore);
             } catch (\Throwable $e) {
-                // Log and don't break calculation
-                \Illuminate\Support\Facades\Log::warning("Falha ao disparar intervenção automática: " . $e->getMessage());
+                Log::warning('Falha ao disparar intervenção automática: ' . $e->getMessage());
             }
         }
 
         return $riskScore;
     }
 
-    /**
-     * Calculate for all active students in a company.
-     */
-    public function calculateForCompany(Company $company): Collection
+    /** Aluno sem matrícula ativa: score legado, sem quebrar o lote B2C. */
+    protected function calculateLegacyForUser(User $user): RiskScore
     {
-        $students = $company->users()->where('role', 'student')->get();
-        $results = collect();
+        $contextType = ! empty($user->company_id)
+            ? RiskScore::CONTEXT_CORPORATE
+            : RiskScore::CONTEXT_INDEPENDENT;
+        $dedupeKey = 'user:' . $user->id . ':' . $this->windowKey();
 
-        foreach ($students as $student) {
-            $results->push($this->calculateForUser($student));
+        $existing = RiskScore::withoutGlobalScopes()->where('dedupe_key', $dedupeKey)->first();
+        if ($existing) {
+            return $existing;
         }
 
-        return $results;
+        $inactivity = $this->inactivityFactor(Carbon::parse($user->updated_at ?? $user->created_at));
+        $score = (int) round($inactivity * 0.35 + 30 * 0.25 + 20 * 0.20);
+
+        try {
+            return RiskScore::withoutGlobalScopes()->create([
+                'company_id' => $user->company_id,
+                'user_id' => $user->id,
+                'enrollment_id' => null,
+                'instructor_id' => null,
+                'context_type' => $contextType,
+                'dedupe_key' => $dedupeKey,
+                'score' => $score,
+                'level' => $this->level($score),
+                'breakdown' => [
+                    'inactivity' => ['score' => $inactivity, 'weight' => 35, 'weighted' => round($inactivity * 0.35, 1)],
+                    'stagnation' => ['score' => 30, 'weight' => 25, 'weighted' => 7.5],
+                    'quiz' => ['score' => 20, 'weight' => 20, 'weighted' => 4.0],
+                    'peer_deviation' => ['score' => 0, 'weight' => 20, 'weighted' => 0.0],
+                    'context' => ['type' => $contextType, 'legacy_no_enrollment' => true],
+                ],
+                'calculated_at' => now(),
+            ]);
+        } catch (QueryException $e) {
+            $winner = RiskScore::withoutGlobalScopes()->where('dedupe_key', $dedupeKey)->first();
+            if ($winner) {
+                return $winner;
+            }
+            throw $e;
+        }
     }
 
-    protected function calculateInactivityFactor(User $user): int
+    protected function activeEnrollments()
     {
-        $lastActivity = $user->updated_at ?? $user->created_at;
-        $daysInactive = Carbon::parse($lastActivity)->diffInDays(now());
+        return Enrollment::withoutGlobalScopes()
+            ->with(['user', 'course'])
+            ->where('status', 'active')
+            ->where('progress_percent', '<', 100)
+            ->where(function ($query) {
+                $query->whereNull('expires_at')->orWhere('expires_at', '>', now());
+            });
+    }
+
+    protected function windowKey(): string
+    {
+        $now = now();
+        $windowStartHour = intdiv($now->hour, self::WINDOW_HOURS) * self::WINDOW_HOURS;
+
+        return $now->format('Y-m-d') . '-' . str_pad((string) $windowStartHour, 2, '0', STR_PAD_LEFT);
+    }
+
+    protected function level(int $score): string
+    {
+        return match (true) {
+            $score >= 70 => 'high',
+            $score >= 40 => 'medium',
+            default => 'low',
+        };
+    }
+
+    /** Alerta corporativo com o mesmo cooldown da intervenção (48h). */
+    protected function alertIfDue(RiskScore $riskScore): void
+    {
+        if ($riskScore->context_type !== RiskScore::CONTEXT_CORPORATE) {
+            return;
+        }
+
+        $recentAlert = RiskScore::withoutGlobalScopes()
+            ->where('enrollment_id', $riskScore->enrollment_id)
+            ->where('id', '!=', $riskScore->id)
+            ->whereNotNull('alerted_at')
+            ->where('alerted_at', '>=', now()->subHours(48))
+            ->exists();
+        if ($recentAlert) {
+            return;
+        }
+
+        try {
+            event(new \App\Events\EvasionRiskAlertEvent($riskScore));
+            $riskScore->forceFill(['alerted_at' => now()])->saveQuietly();
+        } catch (\Throwable $e) {
+            Log::warning('Falha ao transmitir alerta de evasão: ' . $e->getMessage());
+        }
+    }
+
+    /** Atividade real na matrícula: progresso de aula ou tentativa de quiz. */
+    protected function lastActivityAt(Enrollment $enrollment, Collection $lessonIds, bool $includeQuiz = true): ?Carbon
+    {
+        $progressAt = LessonProgress::withoutGlobalScopes()
+            ->where('user_id', $enrollment->user_id)
+            ->whereIn('lesson_id', $lessonIds)
+            ->max('updated_at');
+        $quizAt = ! $includeQuiz ? null : QuizAttempt::withoutGlobalScopes()
+            ->where('user_id', $enrollment->user_id)
+            ->whereHas('quiz', fn ($q) => $q->withoutGlobalScopes()->where('course_id', $enrollment->course_id))
+            ->max('created_at');
+
+        $candidates = collect([$progressAt, $quizAt])->filter()
+            ->map(fn ($value) => Carbon::parse($value));
+
+        return $candidates->isEmpty() ? null : $candidates->max();
+    }
+
+    protected function inactivityFactor(Carbon $lastActivity): int
+    {
+        $days = $lastActivity->diffInDays(now());
 
         return match (true) {
-            $daysInactive >= 14 => 100,
-            $daysInactive >= 7 => 70,
-            $daysInactive >= 4 => 40,
-            $daysInactive >= 2 => 20,
+            $days >= 14 => 100,
+            $days >= 7 => 70,
+            $days >= 4 => 40,
+            $days >= 2 => 20,
             default => 0,
         };
     }
 
-    protected function calculateStagnationFactor(User $user): int
+    protected function stagnationFactor(Enrollment $enrollment, Collection $lessonIds, Carbon $enrolledAt): int
     {
-        $hasEnrollment = Enrollment::where('user_id', $user->id)->exists();
-        if (!$hasEnrollment) {
-            return 30; // Unenrolled or no courses started yet
-        }
-
-        $latestProgress = LessonProgress::where('user_id', $user->id)
+        $latestCompletion = LessonProgress::withoutGlobalScopes()
+            ->where('user_id', $enrollment->user_id)
+            ->whereIn('lesson_id', $lessonIds)
             ->whereNotNull('completed_at')
-            ->latest('completed_at')
-            ->first();
+            ->max('completed_at');
 
-        if (!$latestProgress) {
-            $enrollment = Enrollment::where('user_id', $user->id)->oldest('created_at')->first();
-            $daysSinceEnrollment = $enrollment ? Carbon::parse($enrollment->created_at)->diffInDays(now()) : 0;
-
-            return $daysSinceEnrollment >= 7 ? 90 : 40;
+        if (! $latestCompletion) {
+            return $enrolledAt->diffInDays(now()) >= 7 ? 90 : 40;
         }
 
-        $daysSinceCompletion = Carbon::parse($latestProgress->completed_at)->diffInDays(now());
+        $days = Carbon::parse($latestCompletion)->diffInDays(now());
 
         return match (true) {
-            $daysSinceCompletion >= 14 => 100,
-            $daysSinceCompletion >= 7 => 75,
-            $daysSinceCompletion >= 4 => 40,
-            $daysSinceCompletion >= 2 => 15,
+            $days >= 14 => 100,
+            $days >= 7 => 75,
+            $days >= 4 => 40,
+            $days >= 2 => 15,
             default => 0,
         };
     }
 
-    protected function calculateQuizRiskFactor(User $user): int
+    protected function quizFactor(Enrollment $enrollment): int
     {
-        $attempts = QuizAttempt::where('user_id', $user->id)->get();
+        $attempts = QuizAttempt::withoutGlobalScopes()
+            ->where('user_id', $enrollment->user_id)
+            ->whereHas('quiz', fn ($q) => $q->withoutGlobalScopes()->where('course_id', $enrollment->course_id))
+            ->get();
 
         if ($attempts->isEmpty()) {
-            return 20; // Sem quizzes ainda = risco neutro/baixo
+            return 20;
         }
 
-        $avgScore = $attempts->avg('score');
-
-        // Se a nota média for 100, risco é 0. Se for 0, risco é 100.
-        $risk = (int) round(100 - $avgScore);
-
-        return max(0, min(100, $risk));
+        return max(0, min(100, (int) round(100 - $attempts->avg('score'))));
     }
 
-    protected function calculatePeerDeviationFactor(User $user): int
+    /** Pares só no mesmo curso e com turma mínima; null = não comparável. */
+    protected function peerFactor(Enrollment $enrollment): ?int
     {
-        // Progresso do usuário atual
-        $userCompletedCount = LessonProgress::where('user_id', $user->id)
-            ->whereNotNull('completed_at')
-            ->count();
+        $peers = Enrollment::withoutGlobalScopes()
+            ->where('course_id', $enrollment->course_id)
+            ->where('status', 'active')
+            ->where('id', '!=', $enrollment->id)
+            ->pluck('progress_percent');
 
-        // Média de conclusões dos colegas de empresa
-        $peers = User::where('company_id', $user->company_id)
-            ->where('role', 'student')
-            ->pluck('id');
-
-        if ($peers->count() <= 1) {
-            return 0; // Único aluno na empresa, sem desvio relativo
+        if ($peers->count() + 1 < self::PEER_MINIMUM) {
+            return null;
         }
 
-        $totalPeersCompleted = LessonProgress::whereIn('user_id', $peers)
-            ->whereNotNull('completed_at')
-            ->count();
-
-        $peersAverage = $totalPeersCompleted / max(1, $peers->count());
-
-        if ($peersAverage == 0) {
+        $average = $peers->avg() ?? 0;
+        if ($average <= 0 || $enrollment->progress_percent >= $average) {
             return 0;
         }
 
-        // Se o usuário está acima ou igual à média, risco 0
-        if ($userCompletedCount >= $peersAverage) {
-            return 0;
+        return (int) min(100, round((($average - $enrollment->progress_percent) / $average) * 100));
+    }
+
+    /** Medição: atividade em até 7 dias após a intervenção = retorno. */
+    protected function measureReturns(Enrollment $enrollment): void
+    {
+        $pending = \App\Models\AiIntervention::withoutGlobalScopes()
+            ->where('enrollment_id', $enrollment->id)
+            ->whereNull('returned_at')
+            ->whereNotNull('delivered_at')
+            ->where('delivered_at', '>=', now()->subDays(7))
+            ->get();
+
+        if ($pending->isEmpty()) {
+            return;
         }
 
-        // Distância proporcional abaixo da média da turma
-        $gapPercent = (($peersAverage - $userCompletedCount) / $peersAverage) * 100;
+        $lessonIds = $enrollment->course
+            ? $enrollment->course->lessons()->withoutGlobalScopes()->pluck('id')
+            : collect();
+        $activityAt = $this->lastActivityAt($enrollment, $lessonIds);
+        if (! $activityAt) {
+            return;
+        }
 
-        return (int) min(100, round($gapPercent));
+        foreach ($pending as $intervention) {
+            if ($activityAt->gt($intervention->delivered_at)
+                && $activityAt->lte($intervention->delivered_at->copy()->addDays(7))) {
+                $intervention->forceFill(['returned_at' => $activityAt])->saveQuietly();
+            }
+        }
     }
 }
