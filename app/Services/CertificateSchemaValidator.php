@@ -65,6 +65,7 @@ class CertificateSchemaValidator
         '{{student_name}}',
         '{{course_title}}',
         '{{company_name}}',
+        '{{issuer_name}}',
         '{{workload}}',
         '{{issued_date}}',
         '{{validation_code}}',

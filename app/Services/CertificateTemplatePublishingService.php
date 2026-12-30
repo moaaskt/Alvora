@@ -82,6 +82,17 @@ class CertificateTemplatePublishingService
                     'status' => 'active',
                     'is_default' => true,
                 ]);
+            } elseif (! empty($lockedTemplate->owner_user_id)) {
+                // Template do instrutor: vira o padrão dele ao publicar.
+                CertificateTemplate::withoutGlobalScopes()
+                    ->where('owner_user_id', $lockedTemplate->owner_user_id)
+                    ->where('id', '!=', $lockedTemplate->id)
+                    ->update(['is_default' => false]);
+
+                $lockedTemplate->update([
+                    'status' => 'active',
+                    'is_default' => true,
+                ]);
             } else {
                 // Template global publicado pelo super admin
                 $lockedTemplate->update([
@@ -195,6 +206,11 @@ class CertificateTemplatePublishingService
 
         // Super Admin tem acesso global
         if ($user->isAlvoraAdmin()) {
+            return;
+        }
+
+        // Instrutor independente gerencia o próprio template (Fase 11).
+        if (! empty($template->owner_user_id) && (int) $template->owner_user_id === (int) $user->id) {
             return;
         }
 

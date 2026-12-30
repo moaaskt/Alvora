@@ -102,7 +102,17 @@ class QuizRunner extends Component
         $this->lastAttempt = $attempt;
 
         if ($this->passed) {
-            session()->flash('success', "Parabéns! Você foi aprovado com {$this->score}% de aproveitamento!");
+            // Fase 11: se era o último requisito, o certificado nasce agora.
+            $certificate = null;
+            try {
+                $certificate = app(\App\Services\CertificateService::class)
+                    ->issueIfEligible($user, $this->quiz->course);
+            } catch (\Throwable) {
+                // Emissão nunca quebra a experiência do quiz.
+            }
+            session()->flash('success', $certificate
+                ? "Parabéns! Você foi aprovado com {$this->score}% e seu certificado já está pronto em Meus Certificados! 🎓"
+                : "Parabéns! Você foi aprovado com {$this->score}% de aproveitamento!");
         } else {
             session()->flash('error', "Você obteve {$this->score}%. A nota mínima é {$this->quiz->passing_score}%. Não desanime, revise as aulas e tente novamente!");
         }
@@ -124,6 +134,14 @@ class QuizRunner extends Component
      */
     public function render(): View
     {
-        return view('livewire.student.quiz-runner');
+        $requirements = null;
+        if ($this->submitted && Auth::user() && $this->quiz->course) {
+            $requirements = app(\App\Services\CertificateService::class)
+                ->requirements(Auth::user(), $this->quiz->course);
+        }
+
+        return view('livewire.student.quiz-runner', [
+            'certificateRequirements' => $requirements,
+        ]);
     }
 }

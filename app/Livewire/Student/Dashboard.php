@@ -113,6 +113,9 @@ class Dashboard extends Component
             'inProgressCount' => $inProgressCount,
             'averageProgress' => $averageProgress,
             'availableCoursesCount' => $availableCoursesCount,
+            'certificatesCount' => \App\Models\Certificate::withoutGlobalScopes()
+                ->where('user_id', $user->id)
+                ->where('status', \App\Models\Certificate::STATUS_ISSUED)->count(),
         ]);
     }
 }

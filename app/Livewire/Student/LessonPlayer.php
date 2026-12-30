@@ -349,10 +349,15 @@ class LessonPlayer extends Component
         $hasPrevious = $currentIndex !== false && $currentIndex > 0;
         $hasNext = $currentIndex !== false && $currentIndex < $ordered->count() - 1;
 
+        $certificateRequirements = Auth::user()
+            ? app(\App\Services\CertificateService::class)->requirements(Auth::user(), $this->course)
+            : null;
+
         return view('livewire.student.lesson-player', [
             'hasPrevious' => $hasPrevious,
             'hasNext' => $hasNext,
             'pendingQuiz' => $this->getPendingQuiz(),
+            'certificateRequirements' => $certificateRequirements,
         ]);
     }
 }

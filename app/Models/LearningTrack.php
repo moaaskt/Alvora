@@ -26,6 +26,8 @@ class LearningTrack extends Model
         'description',
         'department',
         'is_mandatory',
+        'certificate_enabled',
+        'certificate_template_id',
     ];
 
     /**
@@ -37,6 +39,7 @@ class LearningTrack extends Model
     {
         return [
             'is_mandatory' => 'boolean',
+            'certificate_enabled' => 'boolean',
         ];
     }
 

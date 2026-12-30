@@ -23,6 +23,7 @@ class CertificateTemplate extends Model
      */
     protected $fillable = [
         'company_id',
+        'owner_user_id',
         'name',
         'description',
         'is_default',

@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Events\CourseProgressUpdated;
+use App\Listeners\IssueCertificateOnProgress;
 use App\Listeners\RecalculateTrackEnrollmentProgress;
 use App\Models\Company;
 use App\Models\Course;
@@ -38,6 +39,11 @@ class AppServiceProvider extends ServiceProvider
         Event::listen(
             CourseProgressUpdated::class,
             RecalculateTrackEnrollmentProgress::class
+        );
+
+        Event::listen(
+            CourseProgressUpdated::class,
+            IssueCertificateOnProgress::class
         );
     }
 }

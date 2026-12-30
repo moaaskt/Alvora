@@ -114,7 +114,7 @@
     <div class="border-outer">
         <div class="border-inner">
             <div class="brand-logo">ALVORA</div>
-            <div class="brand-sub">Treinamento Corporativo com Inteligência Artificial{{ !empty($certificate->company_name) ? ' • ' . $certificate->company_name : '' }}</div>
+            <div class="brand-sub">{{ $certificate->issuer_name ?? 'Plataforma Alvora' }} • Plataforma Alvora</div>
 
             <div class="title">Certificado de Capacitação</div>
             <div class="certifies">Certificamos com distinção que</div>
@@ -122,7 +122,7 @@
             <div class="student-name">{{ $certificate->student_name ?? 'Colaborador' }}</div>
 
             <div class="description">
-                Concluiu com aproveitamento integral o curso corporativo
+                Concluiu com aproveitamento integral o curso
                 <span class="course-title">"{{ $certificate->course_title ?? 'Curso Concluído' }}"</span>,
                 cumprindo satisfatoriamente toda a grade curricular e obtendo aprovação nas avaliações pedagógicas exigidas,
                 totalizando uma carga horária estimada de <strong class="badge">{{ $certificate->formattedWorkload() }}</strong>.
@@ -142,13 +142,18 @@
                     </td>
                     <td>
                         <div class="signature-line"></div>
-                        <strong>{{ $certificate->company_name ?? 'Registro Corporativo' }}</strong><br>
-                        {{ !empty($certificate->company_name) ? 'Recursos Humanos' : 'Plataforma ALVORA' }}
+                        <strong>{{ $certificate->snapshot['issuer_name'] ?? $certificate->company_name ?? 'Registro Corporativo' }}</strong><br>
+                        Emissor do certificado
                     </td>
                 </tr>
             </table>
 
             <div class="validation-code">
+                @if(!empty($qrCodeSvg))
+                    <div style="background:#ffffff; padding:5px; border-radius:6px; display:inline-block; margin-bottom:6px;">
+                        <img src="{{ $qrCodeSvg }}" width="76" height="76" alt="QR Code de verificação">
+                    </div><br>
+                @endif
                 Código de Autenticidade:<br>
                 <strong>{{ $certificate->validation_code }}</strong><br>
                 Verificação: /validar-certificado/{{ $certificate->validation_code }}

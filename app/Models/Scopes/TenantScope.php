@@ -22,6 +22,7 @@ class TenantScope implements Scope
         'quiz_questions',
         'quiz_attempts',
         'certificates',
+        'certificate_templates',
     ];
 
     /**
@@ -44,6 +45,18 @@ class TenantScope implements Scope
 
         $table = $model->getTable();
         $independentCapable = in_array($table, self::INDEPENDENT_CAPABLE_TABLES, true);
+
+        // Fase 11: template global (sem empresa e sem dono) nunca aparece em
+        // consulta de tenant/instrutor — só via resolver sem scope.
+        if ($table === 'certificate_templates') {
+            $builder->where(function (Builder $query) use ($user) {
+                $query->where('certificate_templates.owner_user_id', $user->id)
+                    ->when(! empty($user->company_id), fn (Builder $sub) => $sub
+                        ->orWhere('certificate_templates.company_id', $user->company_id));
+            });
+
+            return;
+        }
 
         if (!empty($user->company_id)) {
             if ($independentCapable) {
