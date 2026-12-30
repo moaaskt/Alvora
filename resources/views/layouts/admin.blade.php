@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="pt-BR" class="light">
 <head>
     <meta charset="utf-8">
     <meta content="width=device-width, initial-scale=1.0" name="viewport">
@@ -142,9 +142,9 @@
     <x-admin.sidebar />
 
     <!-- Main Canvas Area -->
-    <div class="pl-72">
+    <div class="lg:pl-72">
         <!-- Top Bar Header -->
-        <header class="fixed top-0 left-72 right-0 h-16 bg-surface-container-lowest/80 backdrop-blur-xl z-40 px-space-xl flex items-center justify-between shadow-[0_1px_8px_rgba(0,0,0,0.04)] border-b border-slate-200/60">
+        <header class="fixed top-0 left-0 lg:left-72 right-0 h-16 bg-surface-container-lowest/80 backdrop-blur-xl z-40 px-4 sm:px-6 xl:px-8 flex items-center justify-between gap-3 shadow-[0_1px_8px_rgba(0,0,0,0.04)] border-b border-slate-200/60">
             <div class="flex items-center gap-space-sm">
                 <nav class="flex items-center gap-1.5 font-label-md text-label-md text-on-surface-variant">
                     <a class="hover:text-on-surface transition-colors" href="{{ route('admin.dashboard') }}">Home</a>
@@ -159,7 +159,7 @@
 
             <!-- Header Right: User Info & Actions -->
             <div class="flex items-center gap-4">
-                <div class="flex items-center gap-2">
+                <div class="hidden md:flex items-center gap-2">
                     <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200/70">
                         <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
                         Admin Alvora
@@ -247,7 +247,15 @@
         </header>
 
         <!-- Main View Content -->
-        <main class="pt-24 pb-12 px-space-xl">
+        <main class="min-h-screen bg-[#f8fafc] pt-24 pb-12 px-4 sm:px-6 xl:px-8">
+            <nav class="lg:hidden flex gap-2 overflow-x-auto pb-5 -mt-2" aria-label="Navegação do administrador">
+                <a href="{{ route('admin.dashboard') }}" class="shrink-0 rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-700">Dashboard</a>
+                <a href="{{ route('admin.courses.index') }}" class="shrink-0 rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-700">Cursos</a>
+                <a href="{{ route('admin.users.index') }}" class="shrink-0 rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-700">Usuários</a>
+                <a href="{{ route('admin.orders.index') }}" class="shrink-0 rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-700">Pedidos</a>
+                <a href="{{ route('admin.evasion.index') }}" class="shrink-0 rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-700">Motor de Evasão</a>
+                <a href="{{ route('admin.certificates.issued') }}" class="shrink-0 rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-700">Certificados</a>
+            </nav>
             {{ $slot }}
         </main>
     </div>

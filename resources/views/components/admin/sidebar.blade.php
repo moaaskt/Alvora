@@ -1,5 +1,5 @@
 <!-- Left Sidebar: Fixed Clean Enterprise Navigation for Super Admin -->
-<aside class="fixed left-0 top-0 h-screen w-72 bg-surface-container-lowest z-50 flex flex-col justify-between shadow-[0_1px_8px_rgba(0,0,0,0.04)] border-r border-slate-200/60 overflow-y-auto">
+<aside class="fixed left-0 top-0 h-screen w-72 bg-surface-container-lowest z-50 hidden lg:flex flex-col justify-between shadow-[0_1px_8px_rgba(0,0,0,0.04)] border-r border-slate-200/60 overflow-y-auto">
     <div class="flex flex-col">
         <!-- Brand Logo Header -->
         <div class="h-16 px-space-lg flex items-center justify-between border-b border-slate-100">
