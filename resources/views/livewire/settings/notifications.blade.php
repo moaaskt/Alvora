@@ -53,6 +53,29 @@
                         <div class="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"></div>
                     </label>
                 </div>
+                <!-- Toggle 4: Lembretes de retomada por e-mail (opt-in) -->
+                <div class="flex items-start justify-between gap-4 p-4 rounded-xl bg-slate-50 border border-slate-200/80">
+                    <div>
+                        <span class="text-sm font-semibold text-slate-900 block">Lembretes de retomada por e-mail</span>
+                        <span class="text-xs text-slate-500 mt-0.5 block">No máximo 1 por semana por curso, só se você ativar. O card de retomada no painel continua aparecendo.</span>
+                    </div>
+                    <label class="relative inline-flex items-center cursor-pointer shrink-0 mt-1">
+                        <input type="checkbox" wire:model="email_interventions" class="sr-only peer">
+                        <div class="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"></div>
+                    </label>
+                </div>
+
+                <!-- Toggle 5: Opt-out de mensagens de incentivo -->
+                <div class="flex items-start justify-between gap-4 p-4 rounded-xl bg-slate-50 border border-slate-200/80">
+                    <div>
+                        <span class="text-sm font-semibold text-slate-900 block">Não quero mensagens de incentivo</span>
+                        <span class="text-xs text-slate-500 mt-0.5 block">Desativa na hora as mensagens automáticas e do instrutor nos cursos que você comprou.</span>
+                    </div>
+                    <label class="relative inline-flex items-center cursor-pointer shrink-0 mt-1">
+                        <input type="checkbox" wire:model="intervention_opt_out" class="sr-only peer">
+                        <div class="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"></div>
+                    </label>
+                </div>
             </div>
 
             <div class="pt-6 border-t border-slate-100 flex items-center justify-end">

@@ -83,7 +83,7 @@ class SituationRoom extends Component
         $this->selectedUser = $user;
 
         // Se houver mensagem de intervenção pré-gerada no banco, carregar ela
-        $latestIntervention = $user?->interventions()->latest('id')->first();
+        $latestIntervention = $user?->interventions()->where('context_type', 'corporate')->latest('id')->first();
         if ($latestIntervention && !empty($latestIntervention->message)) {
             $this->manualMessage = $latestIntervention->message;
         } else {
@@ -109,7 +109,7 @@ class SituationRoom extends Component
 
         $user = User::find($this->selectedUserId);
         if ($user && $user->company_id === auth()->user()->company_id) {
-            app(EvasionInterventionService::class)->createManualIntervention($user, $this->manualMessage);
+            app(EvasionInterventionService::class)->createManualIntervention($user, $this->manualMessage, null, null, auth()->user());
             session()->flash('success', "Intervenção enviada com sucesso para {$user->name}.");
         }
 
@@ -147,7 +147,7 @@ class SituationRoom extends Component
         // Query Base com escopo de Equipe, Trilha e Busca
         $baseQuery = User::where('company_id', $companyId)
             ->where('role', 'student')
-            ->with(['latestRiskScore', 'interventions', 'trackEnrollments.track']);
+            ->with(['latestRiskScore', 'interventions' => fn ($q) => $q->where('context_type', 'corporate'), 'trackEnrollments.track']);
 
         if (!empty($this->department)) {
             $baseQuery->where('department', $this->department);
@@ -180,6 +180,7 @@ class SituationRoom extends Component
             : 0;
 
         $interventionsCount = AiIntervention::where('company_id', $companyId)
+            ->where('context_type', 'corporate')
             ->where('created_at', '>=', now()->startOfMonth())
             ->count();
 

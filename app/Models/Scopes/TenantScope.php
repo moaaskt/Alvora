@@ -23,6 +23,8 @@ class TenantScope implements Scope
         'quiz_attempts',
         'certificates',
         'certificate_templates',
+        'risk_scores',
+        'ai_interventions',
     ];
 
     /**
@@ -53,6 +55,25 @@ class TenantScope implements Scope
                 $query->where('certificate_templates.owner_user_id', $user->id)
                     ->when(! empty($user->company_id), fn (Builder $sub) => $sub
                         ->orWhere('certificate_templates.company_id', $user->company_id));
+            });
+
+            return;
+        }
+
+        // Fase 12: score/intervenção só no próprio contexto — o aluno vê os
+        // dele, a empresa só o corporativo dela, o instrutor só os cursos dele.
+        if (in_array($table, ['risk_scores', 'ai_interventions'], true)) {
+            $builder->where(function (Builder $query) use ($table, $user) {
+                $query->where($table . '.user_id', $user->id)
+                    ->orWhere(function (Builder $sub) use ($table, $user) {
+                        $sub->where($table . '.context_type', 'independent')
+                            ->where($table . '.instructor_id', $user->id);
+                    })
+                    ->when(! empty($user->company_id), fn (Builder $sub) => $sub
+                        ->orWhere(function (Builder $corp) use ($table, $user) {
+                            $corp->where($table . '.context_type', 'corporate')
+                                ->where($table . '.company_id', $user->company_id);
+                        }));
             });
 
             return;

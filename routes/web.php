@@ -10,6 +10,7 @@ use App\Livewire\Admin\CategoryManager;
 use App\Livewire\Admin\CourseManager;
 use App\Livewire\Admin\Dashboard as AdminDashboard;
 use App\Livewire\Admin\EnrollmentManager;
+use App\Livewire\Admin\EvasionPanel as AdminEvasionPanel;
 use App\Livewire\Admin\OrderManager;
 use App\Livewire\Admin\UserManager;
 use App\Livewire\Certificates\IssuedCertificates;
@@ -21,6 +22,7 @@ use App\Livewire\Instructor\CourseEditor;
 use App\Livewire\Instructor\CourseList;
 use App\Livewire\Instructor\CurriculumBuilder;
 use App\Livewire\Instructor\QuizEditor;
+use App\Livewire\Instructor\Retention as InstructorRetention;
 use App\Livewire\Instructor\Sales as InstructorSales;
 use App\Livewire\Student\Dashboard as StudentDashboard;
 use App\Livewire\Student\LessonPlayer;
@@ -252,6 +254,7 @@ Route::middleware(['auth', 'subscription.active'])->group(function () {
         Route::get('/matriculas/novo', EnrollmentManager::class)->name('enrollments.create');
         Route::get('/faturamento', AdminBilling::class)->name('billing');
         Route::get('/pedidos', OrderManager::class)->name('orders.index');
+        Route::get('/evasao', AdminEvasionPanel::class)->name('evasion.index');
         Route::get('/cursos', CourseManager::class)->name('courses.index');
         Route::get('/cursos/novo', CourseEditor::class)->name('courses.create');
         Route::get('/cursos/{course}/editar', CourseEditor::class)->name('courses.edit');
@@ -274,6 +277,7 @@ Route::middleware(['auth', 'subscription.active'])->group(function () {
         Route::get('/cursos/{course}/quizzes/{quiz}/editar', QuizEditor::class)->name('courses.quizzes.edit');
         Route::get('/quizzes/{quiz}/editar', QuizEditor::class)->name('quizzes.edit');
         Route::get('/vendas', InstructorSales::class)->name('sales');
+        Route::get('/retencao', InstructorRetention::class)->name('retention');
         Route::get('/certificados', IssuedCertificates::class)->name('certificates');
     });
 

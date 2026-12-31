@@ -33,3 +33,25 @@ Schedule::command('certificates:reconcile')
     ->withoutOverlapping()
     ->onOneServer()
     ->name('reconciliacao-certificados');
+
+// Fase 12 — retenção: score detalhado por 180 dias; depois 1 por dia/matrícula.
+Artisan::command('evasion:prune-scores', function () {
+    $cutoff = now()->subDays(180);
+    $keepIds = \App\Models\RiskScore::withoutGlobalScopes()
+        ->where('calculated_at', '<', $cutoff)
+        ->selectRaw('MAX(id) as id')
+        ->groupBy('enrollment_id')
+        ->groupByRaw('DATE(calculated_at)')
+        ->pluck('id');
+    $deleted = \App\Models\RiskScore::withoutGlobalScopes()
+        ->where('calculated_at', '<', $cutoff)
+        ->whereNotIn('id', $keepIds)
+        ->delete();
+    $this->info("Scores antigos agregados: {$deleted} registros detalhados removidos.");
+})->purpose('Agregar scores de evasão com mais de 180 dias');
+
+Schedule::command('evasion:prune-scores')
+    ->weekly()
+    ->withoutOverlapping()
+    ->onOneServer()
+    ->name('retencao-scores-evasao');

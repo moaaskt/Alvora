@@ -11,19 +11,28 @@ class RiskScore extends Model
 {
     use HasFactory, BelongsToTenant;
 
+    public const CONTEXT_CORPORATE = 'corporate';
+    public const CONTEXT_INDEPENDENT = 'independent';
+
     protected $fillable = [
         'company_id',
         'user_id',
+        'enrollment_id',
+        'instructor_id',
+        'context_type',
+        'dedupe_key',
         'score',
         'level',
         'breakdown',
         'calculated_at',
+        'alerted_at',
     ];
 
     protected $casts = [
         'score' => 'integer',
         'breakdown' => 'array',
         'calculated_at' => 'datetime',
+        'alerted_at' => 'datetime',
     ];
 
     public function user(): BelongsTo
@@ -34,6 +43,16 @@ class RiskScore extends Model
     public function company(): BelongsTo
     {
         return $this->belongsTo(Company::class);
+    }
+
+    public function enrollment(): BelongsTo
+    {
+        return $this->belongsTo(Enrollment::class)->withoutGlobalScopes();
+    }
+
+    public function instructor(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'instructor_id');
     }
 
     public function isHighRisk(): bool
