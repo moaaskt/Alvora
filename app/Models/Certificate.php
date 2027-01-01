@@ -45,6 +45,7 @@ class Certificate extends Model
         'total_hours_minutes',
         'snapshot',
         'issued_at',
+        'email_sent_at',
     ];
 
     /**
@@ -59,6 +60,7 @@ class Certificate extends Model
             'total_hours_minutes' => 'integer',
             'snapshot' => 'array',
             'issued_at' => 'datetime',
+            'email_sent_at' => 'datetime',
             'revoked_at' => 'datetime',
             'active_key' => 'integer',
         ];

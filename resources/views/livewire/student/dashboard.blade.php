@@ -21,6 +21,34 @@
             @if(session('warning')) AlvoraSwal.fire({ icon: 'warning', title: 'Atenção', text: '{{ session('warning') }}', confirmButtonText: 'Entendi' }); @endif
         "></div>
 
+        @if(!empty($resumeIntervention))
+            <div class="bg-edtech-surface border border-edtech-border rounded-[16px] p-5 shadow-card flex flex-col sm:flex-row sm:items-center gap-4">
+                <x-icon name="play-circle" class="w-8 h-8 text-edtech-blue shrink-0" />
+                <div class="flex-1 min-w-0">
+                    <span class="font-bold text-edtech-text block">Continue de onde parou</span>
+                    <span class="text-[14px] text-edtech-navy-soft block mt-1">{{ $resumeIntervention->message }}</span>
+                    @if($resumeIntervention->enrollment?->course)
+                        <span class="text-[13px] text-edtech-muted block mt-1">
+                            {{ $resumeIntervention->enrollment->course->title }}
+                            @if($resumeIntervention->recommendedLesson) · próxima aula: {{ $resumeIntervention->recommendedLesson->title }} @endif
+                        </span>
+                    @endif
+                </div>
+                <div class="flex gap-2 shrink-0">
+                    @if($resumeIntervention->enrollment?->course)
+                        <button type="button" wire:click="continueCourse({{ $resumeIntervention->enrollment->course_id }})"
+                                class="px-4 py-2 rounded-lg bg-edtech-blue text-white font-semibold text-sm cursor-pointer">
+                            Retomar agora
+                        </button>
+                    @endif
+                    <button type="button" wire:click="dismissResume({{ $resumeIntervention->id }})"
+                            class="px-4 py-2 rounded-lg border border-edtech-border text-edtech-navy-soft font-semibold text-sm cursor-pointer">
+                        Agora não
+                    </button>
+                </div>
+            </div>
+        @endif
+
         <!-- 2. FOUR COMPACT STAT CARDS (Computed over ALL enrollments) -->
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <!-- Stat 1: Total Matriculado -->

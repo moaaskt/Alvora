@@ -48,6 +48,16 @@ class Dashboard extends Component
         ]);
     }
 
+    /** Fase 12: marcar o card de retomada como visto. */
+    public function dismissResume(int $interventionId): void
+    {
+        \App\Models\AiIntervention::withoutGlobalScopes()
+            ->where('id', $interventionId)
+            ->where('user_id', Auth::id())
+            ->first()
+            ?->markAsRead();
+    }
+
     /**
      * Render the student dashboard.
      */
@@ -113,6 +123,14 @@ class Dashboard extends Component
             'inProgressCount' => $inProgressCount,
             'averageProgress' => $averageProgress,
             'availableCoursesCount' => $availableCoursesCount,
+            // Fase 12: card calmo de retomada (sem falar em risco).
+            'resumeIntervention' => \App\Models\AiIntervention::withoutGlobalScopes()
+                ->with(['enrollment.course', 'recommendedLesson'])
+                ->where('user_id', $user->id)
+                ->whereNull('read_at')
+                ->whereNotNull('delivered_at')
+                ->latest('id')
+                ->first(),
             'certificatesCount' => \App\Models\Certificate::withoutGlobalScopes()
                 ->where('user_id', $user->id)
                 ->where('status', \App\Models\Certificate::STATUS_ISSUED)->count(),

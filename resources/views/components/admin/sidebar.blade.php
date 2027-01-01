@@ -1,5 +1,5 @@
 <!-- Left Sidebar: Fixed Clean Enterprise Navigation for Super Admin -->
-<aside class="fixed left-0 top-0 h-screen w-72 bg-surface-container-lowest z-50 flex flex-col justify-between shadow-[0_1px_8px_rgba(0,0,0,0.04)] border-r border-slate-200/60 overflow-y-auto">
+<aside class="fixed left-0 top-0 h-screen w-72 bg-surface-container-lowest z-50 hidden lg:flex flex-col justify-between shadow-[0_1px_8px_rgba(0,0,0,0.04)] border-r border-slate-200/60 overflow-y-auto">
     <div class="flex flex-col">
         <!-- Brand Logo Header -->
         <div class="h-16 px-space-lg flex items-center justify-between border-b border-slate-100">
@@ -137,6 +137,14 @@
                     <div class="flex items-center gap-space-sm">
                         <x-icon name="journal-bookmark-fill" class="w-5 h-5 shrink-0" />
                         <span>Pedidos de Cursos</span>
+                    </div>
+                </a>
+
+                <!-- Motor de Evasão -->
+                <a class="flex items-center justify-between px-space-sm py-2 rounded-lg font-body-md text-body-md transition-colors {{ request()->routeIs('admin.evasion.*') ? 'bg-primary-container text-on-primary font-semibold shadow-sm' : 'text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface' }}" href="{{ route('admin.evasion.index') }}">
+                    <div class="flex items-center gap-space-sm">
+                        <x-icon name="heart-pulse-fill" class="w-5 h-5 shrink-0" />
+                        <span>Motor de Evasão</span>
                     </div>
                 </a>
 

@@ -424,19 +424,41 @@ class CertificateService
         return ['company', $course->company?->name ?? 'Alvora'];
     }
 
+    /**
+     * Fase 12: e-mail de conquista após o commit e uma vez só, com
+     * marcador de envio reivindicado atomicamente no banco.
+     */
     protected function notifyIssued(Certificate $certificate): void
     {
-        try {
-            $user = $certificate->user;
-            if ($user && filled($user->email)) {
-                Mail::to($user->email)->send(new CertificateIssuedMail($certificate));
+        $send = function () use ($certificate) {
+            try {
+                $claimed = Certificate::withoutGlobalScopes()
+                    ->where('id', $certificate->id)
+                    ->whereNull('email_sent_at')
+                    ->update(['email_sent_at' => now()]);
+                if (! $claimed) {
+                    return;
+                }
+                $user = $certificate->user;
+                if ($user && filled($user->email)
+                    && $user->notificationPreference('email_assessments')) {
+                    Mail::to($user->email)->send(new CertificateIssuedMail($certificate->fresh()));
+                }
+            } catch (\Throwable $e) {
+                // E-mail nunca invalida a emissão.
+                Log::warning('Falha ao enviar e-mail de certificado', [
+                    'certificate_id' => $certificate->id,
+                    'error' => $e->getMessage(),
+                ]);
             }
-        } catch (\Throwable $e) {
-            // E-mail nunca invalida a emissão.
-            Log::warning('Falha ao enviar e-mail de certificado', [
-                'certificate_id' => $certificate->id,
-                'error' => $e->getMessage(),
-            ]);
+        };
+
+        // Transação própria da emissão (nível 1): espera o commit de verdade.
+        // Dentro de transação externa (ex.: testes), envia já com o marcador.
+        if (DB::transactionLevel() === 1) {
+            DB::afterCommit($send);
+        } else {
+            $send();
         }
     }
 

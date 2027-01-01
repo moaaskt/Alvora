@@ -6,12 +6,12 @@
                 <span class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-bold bg-amber-100 text-amber-800 uppercase tracking-wider">
                     Super Admin
                 </span>
-                <span class="text-xs text-slate-400 font-medium">Controle Global da Plataforma</span>
+                <span class="text-xs text-slate-500 font-medium">Controle Global da Plataforma</span>
             </div>
-            <h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-white font-headline-lg">
+            <h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 font-headline-lg">
                 Painel Geral & Métricas do Negócio
             </h1>
-            <p class="text-sm text-slate-300 mt-1">
+            <p class="text-sm text-slate-600 mt-1">
                 Monitoramento consolidado de cursos, aulas, matrículas, alunos e instrutores de todas as empresas clientes.
             </p>
         </div>

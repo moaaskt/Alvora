@@ -37,6 +37,7 @@ class User extends Authenticatable
         'company_id',
         'role',
         'is_active',
+        'notification_preferences',
     ];
 
     /**
@@ -61,6 +62,7 @@ class User extends Authenticatable
             'password' => 'hashed',
             'role' => UserRole::class,
             'is_active' => 'boolean',
+            'notification_preferences' => 'array',
         ];
     }
 
@@ -304,9 +306,36 @@ class User extends Authenticatable
     /**
      * Latest calculated risk score for user (relation).
      */
+    /**
+     * Último score corporativo — as superfícies que usam esta relação são
+     * todas da empresa (Sala de Situação, colaboradores, dashboard).
+     * Curso pessoal nunca entra aqui (Fase 12).
+     */
     public function latestRiskScore(): HasOne
     {
-        return $this->hasOne(RiskScore::class)->latestOfMany('calculated_at');
+        return $this->latestCorporateRiskScore();
+    }
+
+    /** Fase 12: último score só do contexto corporativo (Sala de Situação). */
+    public function latestCorporateRiskScore(): HasOne
+    {
+        return $this->hasOne(RiskScore::class)
+            ->where('context_type', RiskScore::CONTEXT_CORPORATE)
+            ->latestOfMany('calculated_at');
+    }
+
+    /** Fase 12: preferências de notificação com padrões seguros. */
+    public function notificationPreference(string $key, mixed $default = null): mixed
+    {
+        $defaults = [
+            'email_announcements' => true,
+            'email_course_updates' => true,
+            'email_assessments' => true,
+            'email_interventions' => false, // opt-in explícito
+            'intervention_opt_out' => false,
+        ];
+
+        return ($this->notification_preferences ?? [])[$key] ?? $defaults[$key] ?? $default;
     }
 
     /**
