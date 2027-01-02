@@ -10,6 +10,7 @@ use App\Services\CourseOrderService;
 use App\Services\MercadoPagoService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 class MercadoPagoWebhookController extends Controller
@@ -104,71 +105,85 @@ class MercadoPagoWebhookController extends Controller
             return;
         }
 
-        // Idempotência e registro da fatura
-        $invoice = Invoice::firstOrNew(['mp_payment_id' => $paymentId]);
-        $invoice->company_id = $company->id;
-        $invoice->amount = $amount > 0 ? $amount : $this->mercadoPagoService->getPlanDetails($plan)['price'];
-        $invoice->payment_method = $paymentMethod;
-        $invoice->status = match ($status) {
-            'approved' => 'paid',
-            'pending', 'in_process', 'authorized' => 'pending',
-            'refunded', 'charged_back' => 'refunded',
-            default => 'failed',
-        };
+        // Fase 13 — idempotência sob concorrência: transação com trava na
+        // empresa serializa notificações simultâneas do mesmo pagamento.
+        // A unique em invoices.mp_payment_id é a última linha de defesa;
+        // fatura já paga com assinatura ligada não reativa nem estende o
+        // período de novo (webhook repetido é no-op).
+        DB::transaction(function () use ($company, $paymentId, $amount, $paymentMethod, $status, $plan) {
+            $company = Company::whereKey($company->id)->lockForUpdate()->firstOrFail();
 
-        if ($status === 'approved') {
-            $invoice->paid_at = now();
-        }
+            $invoice = Invoice::where('mp_payment_id', $paymentId)->lockForUpdate()->first();
 
-        $invoice->save();
+            if ($invoice && $invoice->status === 'paid' && $invoice->subscription_id) {
+                return; // já processado: repetição não duplica nem estende
+            }
 
-        // Processa ativação de plano em caso de pagamento aprovado (D-01, D-04)
-        if ($status === 'approved') {
-            $planDetails = $this->mercadoPagoService->getPlanDetails($plan);
+            $invoice ??= new Invoice(['mp_payment_id' => $paymentId]);
+            $invoice->company_id = $company->id;
+            $invoice->amount = $amount > 0 ? $amount : $this->mercadoPagoService->getPlanDetails($plan)['price'];
+            $invoice->payment_method = $paymentMethod;
+            $invoice->status = match ($status) {
+                'approved' => 'paid',
+                'pending', 'in_process', 'authorized' => 'pending',
+                'refunded', 'charged_back' => 'refunded',
+                default => 'failed',
+            };
 
-            // Cria ou atualiza a assinatura ativa para novo ciclo de 30 dias (D-04)
-            $subscription = Subscription::updateOrCreate(
-                [
-                    'company_id' => $company->id,
-                    'status' => 'active',
-                ],
-                [
-                    'plan' => $plan,
-                    'amount' => $invoice->amount,
-                    'billing_cycle' => 'monthly',
-                    'current_period_start' => now(),
-                    'current_period_end' => now()->addDays(30),
-                    'grace_period_ends_at' => null,
-                ]
-            );
+            if ($status === 'approved') {
+                $invoice->paid_at = $invoice->paid_at ?? now();
+            }
 
-            $invoice->subscription_id = $subscription->id;
             $invoice->save();
 
-            // Atualiza status e cota de usuários da empresa
-            $company->update([
-                'status' => 'active',
-                'plan' => $plan,
-                'max_users' => $planDetails['max_users'],
-            ]);
+            // Processa ativação de plano em caso de pagamento aprovado (D-01, D-04)
+            if ($status === 'approved') {
+                $planDetails = $this->mercadoPagoService->getPlanDetails($plan);
 
-            Log::info("Company {$company->id} activated with plan {$plan} and {$planDetails['max_users']} max users");
-        } elseif (in_array($status, ['rejected', 'cancelled'])) {
-            // Inicia janela de carência de 5 dias corridos (D-03)
-            if ($company->isActive()) {
-                $company->update(['status' => 'overdue']);
+                // Cria ou atualiza a assinatura ativa para novo ciclo de 30 dias (D-04)
+                $subscription = Subscription::updateOrCreate(
+                    [
+                        'company_id' => $company->id,
+                        'status' => 'active',
+                    ],
+                    [
+                        'plan' => $plan,
+                        'amount' => $invoice->amount,
+                        'billing_cycle' => 'monthly',
+                        'current_period_start' => now(),
+                        'current_period_end' => now()->addDays(30),
+                        'grace_period_ends_at' => null,
+                    ]
+                );
 
-                $activeSubscription = $company->activeSubscription();
-                if ($activeSubscription) {
-                    $activeSubscription->update([
-                        'status' => 'overdue',
-                        'grace_period_ends_at' => now()->addDays(5),
-                    ]);
+                $invoice->subscription_id = $subscription->id;
+                $invoice->save();
+
+                // Atualiza status e cota de usuários da empresa
+                $company->update([
+                    'status' => 'active',
+                    'plan' => $plan,
+                    'max_users' => $planDetails['max_users'],
+                ]);
+
+                Log::info("Company {$company->id} activated with plan {$plan} and {$planDetails['max_users']} max users");
+            } elseif (in_array($status, ['rejected', 'cancelled'])) {
+                // Inicia janela de carência de 5 dias corridos (D-03)
+                if ($company->isActive()) {
+                    $company->update(['status' => 'overdue']);
+
+                    $activeSubscription = $company->activeSubscription();
+                    if ($activeSubscription) {
+                        $activeSubscription->update([
+                            'status' => 'overdue',
+                            'grace_period_ends_at' => now()->addDays(5),
+                        ]);
+                    }
+
+                    Log::info("Company {$company->id} set to overdue with 5 days grace period");
                 }
-
-                Log::info("Company {$company->id} set to overdue with 5 days grace period");
             }
-        }
+        }, 3);
     }
 
     /**
@@ -193,27 +208,34 @@ class MercadoPagoWebhookController extends Controller
             if ($company) {
                 $planDetails = $this->mercadoPagoService->getPlanDetails($plan);
 
-                if ($status === 'authorized') {
-                    Subscription::updateOrCreate(
-                        ['company_id' => $company->id, 'mp_preapproval_id' => $preapprovalId],
-                        [
-                            'plan' => $plan,
-                            'status' => 'active',
-                            'amount' => $planDetails['price'],
-                            'current_period_start' => now(),
-                            'current_period_end' => now()->addDays(30),
-                            'grace_period_ends_at' => null,
-                        ]
-                    );
+                // Fase 13: trava na empresa + unique em mp_preapproval_id —
+                // notificações simultâneas não duplicam a assinatura.
+                DB::transaction(function () use ($company, $preapprovalId, $status, $plan, $planDetails) {
+                    $company = Company::whereKey($company->id)->lockForUpdate()->firstOrFail();
 
-                    $company->update([
-                        'status' => 'active',
-                        'plan' => $plan,
-                        'max_users' => $planDetails['max_users'],
-                    ]);
-                } elseif (in_array($status, ['paused', 'cancelled'])) {
-                    $company->update(['status' => 'overdue']);
-                }
+                    if ($status === 'authorized') {
+                        Subscription::updateOrCreate(
+                            ['mp_preapproval_id' => $preapprovalId],
+                            [
+                                'company_id' => $company->id,
+                                'plan' => $plan,
+                                'status' => 'active',
+                                'amount' => $planDetails['price'],
+                                'current_period_start' => now(),
+                                'current_period_end' => now()->addDays(30),
+                                'grace_period_ends_at' => null,
+                            ]
+                        );
+
+                        $company->update([
+                            'status' => 'active',
+                            'plan' => $plan,
+                            'max_users' => $planDetails['max_users'],
+                        ]);
+                    } elseif (in_array($status, ['paused', 'cancelled'])) {
+                        $company->update(['status' => 'overdue']);
+                    }
+                }, 3);
             }
         }
     }

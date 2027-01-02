@@ -25,6 +25,7 @@
     $quizzesText = $quizzesCount === 1 ? '1 quiz' : "{$quizzesCount} quizzes";
 @endphp
 
+@if($course)
 <div class="group flex flex-col h-full bg-edtech-surface rounded-[16px] border border-edtech-border shadow-card hover:shadow-card-hover motion-safe:hover:-translate-y-1.5 transition-all duration-300 p-4 justify-between">
     <div class="flex flex-col flex-1">
         <!-- 1. Cover Image (16:10 aspect ratio, zoom 1.05 on hover) -->
@@ -143,4 +144,4 @@
         @endif
     </div>
 </div>
-
+@endif

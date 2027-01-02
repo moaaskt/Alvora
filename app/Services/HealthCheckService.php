@@ -4,13 +4,19 @@ namespace App\Services;
 
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 
+/**
+ * Fase 13 — health público enxuto: status ok/degradado/erro por checagem,
+ * sem versão, ambiente, memória nem mensagem crua de erro (detalhe vai pro
+ * log). A contagem de jobs falhados fica visível pra falha não sumir em
+ * silêncio; o healthcheck do compose continua funcionando pelo status.
+ */
 class HealthCheckService
 {
     /**
-     * Run all system health checks.
-     *
      * @return array<string, mixed>
      */
     public function check(): array
@@ -18,13 +24,13 @@ class HealthCheckService
         $database = $this->checkDatabase();
         $cache = $this->checkCache();
         $storage = $this->checkStorage();
-        $system = $this->getSystemInfo();
+        $failedJobs = $this->failedJobsCount();
 
         $overallStatus = 'ok';
 
         if ($database['status'] !== 'healthy') {
             $overallStatus = 'error';
-        } elseif ($cache['status'] !== 'healthy' || $storage['status'] !== 'healthy') {
+        } elseif ($cache['status'] !== 'healthy' || $storage['status'] !== 'healthy' || $failedJobs > 0) {
             $overallStatus = 'degraded';
         }
 
@@ -34,8 +40,29 @@ class HealthCheckService
             'database' => $database,
             'cache' => $cache,
             'storage' => $storage,
-            'system' => $system,
+            'failed_jobs' => $failedJobs,
         ];
+    }
+
+    protected function failedJobsCount(): int
+    {
+        try {
+            if (! Schema::hasTable('failed_jobs')) {
+                return 0;
+            }
+
+            $count = (int) DB::table('failed_jobs')->count();
+
+            if ($count > 0) {
+                Log::warning('Health: jobs falhados aguardando atenção', ['failed_jobs' => $count]);
+            }
+
+            return $count;
+        } catch (\Throwable $e) {
+            Log::warning('Health: não foi possível contar failed_jobs', ['error' => $e->getMessage()]);
+
+            return 0;
+        }
     }
 
     protected function checkDatabase(): array
@@ -50,10 +77,9 @@ class HealthCheckService
                 'latency_ms' => $latency,
             ];
         } catch (\Throwable $e) {
-            return [
-                'status' => 'unhealthy',
-                'error' => $e->getMessage(),
-            ];
+            Log::error('Health: banco indisponível', ['error' => $e->getMessage()]);
+
+            return ['status' => 'unhealthy'];
         }
     }
 
@@ -61,7 +87,7 @@ class HealthCheckService
     {
         try {
             $start = microtime(true);
-            $key = 'health_check_ping_' . uniqid();
+            $key = 'health_check_ping_'.uniqid();
             Cache::put($key, 'pong', 10);
             $retrieved = Cache::get($key);
             Cache::forget($key);
@@ -72,17 +98,16 @@ class HealthCheckService
                 'latency_ms' => $latency,
             ];
         } catch (\Throwable $e) {
-            return [
-                'status' => 'unhealthy',
-                'error' => $e->getMessage(),
-            ];
+            Log::error('Health: cache indisponível', ['error' => $e->getMessage()]);
+
+            return ['status' => 'unhealthy'];
         }
     }
 
     protected function checkStorage(): array
     {
         try {
-            $filename = 'health_storage_check_' . uniqid() . '.txt';
+            $filename = 'health_storage_check_'.uniqid().'.txt';
             Storage::disk('local')->put($filename, 'healthy');
             $content = Storage::disk('local')->get($filename);
             Storage::disk('local')->delete($filename);
@@ -91,20 +116,9 @@ class HealthCheckService
                 'status' => $content === 'healthy' ? 'healthy' : 'unhealthy',
             ];
         } catch (\Throwable $e) {
-            return [
-                'status' => 'unhealthy',
-                'error' => $e->getMessage(),
-            ];
-        }
-    }
+            Log::error('Health: storage indisponível', ['error' => $e->getMessage()]);
 
-    protected function getSystemInfo(): array
-    {
-        return [
-            'php_version' => PHP_VERSION,
-            'laravel_version' => app()->version(),
-            'memory_usage_mb' => round(memory_get_usage(true) / 1024 / 1024, 2),
-            'environment' => app()->environment(),
-        ];
+            return ['status' => 'unhealthy'];
+        }
     }
 }

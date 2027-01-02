@@ -55,3 +55,13 @@ Schedule::command('evasion:prune-scores')
     ->withoutOverlapping()
     ->onOneServer()
     ->name('retencao-scores-evasao');
+
+// Fase 13 — batimento do scheduler: se parar de atualizar, o scheduler
+// morreu (conferir com `php artisan alvora:ops-status`).
+Schedule::call(function () {
+    \Illuminate\Support\Facades\Cache::put(
+        'alvora:scheduler-heartbeat',
+        now()->toIso8601String(),
+        now()->addMinutes(10)
+    );
+})->everyMinute()->name('batimento-scheduler')->withoutOverlapping();
