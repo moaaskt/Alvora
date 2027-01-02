@@ -32,7 +32,15 @@ class CourseCheckoutController extends Controller
                     ->with('success', 'Matrícula realizada. Bom estudo!');
             }
 
-            ['checkout_url' => $url] = $this->orders->startCheckout($request->user(), $course);
+            $validated = $request->validate([
+                'coupon_code' => ['nullable', 'string', 'max:40'],
+            ]);
+
+            ['checkout_url' => $url] = $this->orders->startCheckout(
+                $request->user(),
+                $course,
+                $validated['coupon_code'] ?? null
+            );
 
             return redirect()->away($url);
         } catch (DomainException|\RuntimeException $e) {

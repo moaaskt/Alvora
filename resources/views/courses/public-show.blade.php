@@ -124,6 +124,10 @@
                         <span>Português (BR)</span>
                     </div>
 
+                    @if(($ratingSummary['count'] ?? 0) > 0)
+                        <x-course-rating :average="$ratingSummary['average']" :count="$ratingSummary['count']" />
+                    @endif
+
                     @if($course->isIndependent())
                         <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-50 text-edtech-blue border border-blue-200">
                             Acesso vitalício · Garantia de 7 dias
@@ -580,18 +584,36 @@
                             {{-- Price Section --}}
                             <div class="mb-5 pb-5 border-b border-slate-100">
                                 @if($course->isIndependent())
-                                    <div class="flex items-baseline gap-1.5">
-                                        <span class="text-2xl sm:text-3xl font-extrabold text-slate-900">{{ $course->formattedPrice() }}</span>
-                                        @if(!$course->isFree())
+                                    @if(!empty($couponPreview))
+                                        <div class="flex items-baseline gap-2 flex-wrap">
+                                            <span class="text-lg font-semibold text-slate-400 line-through tabular-nums">{{ $course->formattedPrice() }}</span>
+                                            <span class="text-2xl sm:text-3xl font-extrabold text-emerald-700 tabular-nums">{{ \App\Models\CourseOrder::formatCents($couponPreview['final_cents']) }}</span>
                                             <span class="text-xs sm:text-sm font-medium text-slate-500">pagamento único</span>
-                                        @endif
-                                    </div>
+                                        </div>
+                                        <div class="mt-2 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold">
+                                            <x-icon name="ticket-perforated" class="w-4 h-4" />
+                                            Cupom {{ $couponPreview['coupon']->code }} aplicado · você economiza {{ \App\Models\CourseOrder::formatCents($couponPreview['discount_cents']) }}
+                                        </div>
+                                    @else
+                                        <div class="flex items-baseline gap-1.5">
+                                            <span class="text-2xl sm:text-3xl font-extrabold text-slate-900">{{ $course->formattedPrice() }}</span>
+                                            @if(!$course->isFree())
+                                                <span class="text-xs sm:text-sm font-medium text-slate-500">pagamento único</span>
+                                            @endif
+                                        </div>
+                                    @endif
                                     <div class="mt-2 p-2 rounded-lg bg-blue-50/60 border border-blue-100 flex items-center gap-2 text-xs text-slate-700 leading-snug">
                                         <x-icon name="award" class="w-4 h-4 text-edtech-blue shrink-0" />
                                         <span><strong>Acesso vitalício</strong> e garantia de reembolso em até 7 dias.</span>
                                     </div>
                                     @if(session('error'))
                                         <div class="mt-3 p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium">{{ session('error') }}</div>
+                                    @endif
+                                    @if(session('success'))
+                                        <div class="mt-3 p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-medium">{{ session('success') }}</div>
+                                    @endif
+                                    @if(!empty($couponError))
+                                        <div class="mt-3 p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium">{{ $couponError }}</div>
                                     @endif
                                 @else
                                     <div class="flex items-baseline gap-1.5">
@@ -659,8 +681,23 @@
                                 @elseif($course->isIndependent())
                                     @auth
                                         @if($payoutReady)
+                                            @if(!$course->isFree())
+                                                <form method="GET" action="{{ route('courses.public.show', $course->slug) }}" class="flex gap-2 mb-2.5">
+                                                    <label for="coupon-code" class="sr-only">Cupom de desconto</label>
+                                                    <input id="coupon-code" type="text" name="cupom" value="{{ $couponCode ?? '' }}"
+                                                           placeholder="Cupom de desconto" autocomplete="off"
+                                                           class="flex-1 min-w-0 h-10 rounded-xl border border-slate-200 px-3.5 text-sm uppercase placeholder:normal-case text-slate-800 focus:outline-none focus:ring-2 focus:ring-edtech-blue/40">
+                                                    <button type="submit"
+                                                            class="h-10 px-4 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-semibold transition-colors cursor-pointer shrink-0">
+                                                        Aplicar
+                                                    </button>
+                                                </form>
+                                            @endif
                                             <form method="POST" action="{{ route('courses.checkout', $course->slug) }}">
                                                 @csrf
+                                                @if(!empty($couponPreview))
+                                                    <input type="hidden" name="coupon_code" value="{{ $couponPreview['coupon']->code }}">
+                                                @endif
                                                 <button type="submit"
                                                    class="w-full h-11 bg-edtech-blue hover:bg-edtech-blue-hover text-white font-semibold rounded-xl shadow-xs transition-all flex items-center justify-center gap-2 text-sm cursor-pointer">
                                                     <span>{{ $course->isFree() ? 'Matricular-se gratuitamente' : 'Comprar agora · Pix ou cartão' }}</span>
@@ -698,6 +735,12 @@
                                     </a>
                                 @endif
                             </div>
+
+                            @if($course->isIndependent())
+                                <div class="mb-5">
+                                    <x-favorite-button :course="$course" :is-favorite="$isFavorite ?? false" :with-label="true" class="w-full" />
+                                </div>
+                            @endif
 
                             {{-- Auxiliary Share Links --}}
                             <div class="border-t border-slate-100 pt-3 flex items-center justify-between text-xs text-slate-500">
@@ -747,6 +790,101 @@
 
             </div>
         </main>
+
+
+        <!-- Avaliações dos alunos (Onda 1): média e lista reais, sem número inventado -->
+        <section id="avaliacoes" aria-labelledby="reviews-heading" class="py-12 sm:py-14 bg-[#F8FAFC] border-t border-slate-200/80">
+            <div class="max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8">
+                <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-8">
+                    <div>
+                        <span class="text-xs font-bold text-edtech-blue uppercase tracking-wider block mb-1">Quem já estudou</span>
+                        <h2 id="reviews-heading" class="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">Avaliações dos alunos</h2>
+                    </div>
+                    @if(($ratingSummary['count'] ?? 0) > 0)
+                        <x-course-rating :average="$ratingSummary['average']" :count="$ratingSummary['count']" class="text-sm" />
+                    @endif
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                    <div class="lg:col-span-7 flex flex-col gap-4">
+                        @forelse($reviews ?? [] as $review)
+                            <article class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 sm:p-6">
+                                <div class="flex items-center gap-3">
+                                    <div class="w-10 h-10 rounded-full bg-edtech-blue-light text-edtech-blue font-bold text-xs flex items-center justify-center shrink-0">
+                                        {{ strtoupper(substr($review->user->name ?? 'AL', 0, 2)) }}
+                                    </div>
+                                    <div class="min-w-0 flex-1">
+                                        <div class="font-semibold text-slate-900 text-sm truncate">{{ $review->user->name }}</div>
+                                        <div class="text-xs text-slate-500">{{ $review->created_at->format('d/m/Y') }} · aluno matriculado</div>
+                                    </div>
+                                    <span class="inline-flex items-center gap-0.5 shrink-0" aria-label="Nota {{ $review->rating }} de 5">
+                                        @for($i = 1; $i <= 5; $i++)
+                                            <x-icon name="star" class="w-4 h-4 {{ $i <= $review->rating ? 'text-amber-500' : 'text-slate-300' }}" />
+                                        @endfor
+                                    </span>
+                                </div>
+                                @if($review->comment)
+                                    <p class="text-sm sm:text-base text-slate-600 leading-relaxed mt-3">{{ $review->comment }}</p>
+                                @endif
+                            </article>
+                        @empty
+                            <div class="bg-white rounded-2xl border border-dashed border-slate-300 p-8 text-center">
+                                <h3 class="font-semibold text-slate-900">Ainda sem avaliações</h3>
+                                <p class="text-sm text-slate-500 mt-1.5">Quando alunos matriculados avaliarem, a nota real aparece aqui — sem número inventado.</p>
+                            </div>
+                        @endforelse
+                    </div>
+
+                    <div class="lg:col-span-5">
+                        <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 sm:p-6 lg:sticky lg:top-24">
+                            @auth
+                                @if($canReview ?? false)
+                                    <h3 class="font-bold text-slate-900">{{ $ownReview ? 'Sua avaliação' : 'Avalie este curso' }}</h3>
+                                    <p class="text-sm text-slate-500 mt-1">{{ $ownReview ? 'Você pode atualizar sua nota e comentário quando quiser.' : 'Sua nota ajuda outros alunos a escolher bem.' }}</p>
+                                    @if($ownReview && $ownReview->is_hidden)
+                                        <div class="mt-3 p-3 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-xs font-medium">
+                                            Sua avaliação está oculta pela moderação e não aparece publicamente.
+                                        </div>
+                                    @endif
+                                    <form method="POST" action="{{ route('courses.reviews.store', $course->slug) }}" class="mt-4 flex flex-col gap-4">
+                                        @csrf
+                                        <fieldset>
+                                            <legend class="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">Sua nota</legend>
+                                            <div class="flex items-center gap-1.5" x-data="{ rating: {{ (int) old('rating', $ownReview->rating ?? 0) }} }">
+                                                @for($i = 1; $i <= 5; $i++)
+                                                    <label class="cursor-pointer" aria-label="{{ $i }} {{ $i === 1 ? 'estrela' : 'estrelas' }}">
+                                                        <input type="radio" name="rating" value="{{ $i }}" class="sr-only" x-model.number="rating" @checked((int) old('rating', $ownReview->rating ?? 0) === $i)>
+                                                        <x-icon name="star" class="w-8 h-8 transition-colors" x-bind:class="rating >= {{ $i }} ? 'text-amber-500' : 'text-slate-300'" />
+                                                    </label>
+                                                @endfor
+                                            </div>
+                                            @error('rating') <p class="text-xs text-rose-600 font-medium mt-1.5">{{ $message }}</p> @enderror
+                                        </fieldset>
+                                        <div>
+                                            <label for="review-comment" class="text-xs font-semibold uppercase tracking-wider text-slate-500 block mb-2">Comentário (opcional)</label>
+                                            <textarea id="review-comment" name="comment" rows="4" maxlength="1000"
+                                                      placeholder="O que você achou do curso?"
+                                                      class="w-full rounded-xl border border-slate-200 px-3.5 py-3 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-edtech-blue/40">{{ old('comment', $ownReview->comment ?? '') }}</textarea>
+                                            @error('comment') <p class="text-xs text-rose-600 font-medium mt-1.5">{{ $message }}</p> @enderror
+                                        </div>
+                                        <button type="submit" class="w-full h-11 bg-edtech-blue hover:bg-edtech-blue-hover text-white font-semibold rounded-xl transition-colors text-sm cursor-pointer">
+                                            {{ $ownReview ? 'Atualizar avaliação' : 'Publicar avaliação' }}
+                                        </button>
+                                    </form>
+                                @else
+                                    <h3 class="font-bold text-slate-900">Avaliação de quem estuda aqui</h3>
+                                    <p class="text-sm text-slate-500 mt-1.5 leading-relaxed">Só alunos matriculados neste curso podem avaliar — é assim que a nota continua sendo de verdade.</p>
+                                @endif
+                            @else
+                                <h3 class="font-bold text-slate-900">Avaliação de quem estuda aqui</h3>
+                                <p class="text-sm text-slate-500 mt-1.5 leading-relaxed">Só alunos matriculados neste curso podem avaliar — é assim que a nota continua sendo de verdade.</p>
+                                <a href="{{ route('login') }}" class="inline-flex mt-4 px-5 py-2.5 rounded-xl bg-edtech-blue hover:bg-edtech-blue-hover text-white text-sm font-semibold transition-colors">Entrar na minha conta</a>
+                            @endauth
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
 
         <!-- 4. RELATED COURSES (Clean 3-Card Grid) -->
         @if($relatedCourses->isNotEmpty())

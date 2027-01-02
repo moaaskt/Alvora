@@ -23,7 +23,8 @@ class PublicCatalogController extends Controller
                 'instructor.instructorProfile:id,user_id,slug,headline,onboarding_status',
                 'category:id,name,slug',
             ])
-            ->withCount(['lessons', 'modules'])
+            ->withCount(['lessons', 'modules', 'visibleReviews'])
+            ->withAvg('visibleReviews', 'rating')
             ->withSum('lessons as total_duration_minutes', 'duration_minutes');
 
         if ($search = trim((string) $request->query('busca'))) {
@@ -52,6 +53,9 @@ class PublicCatalogController extends Controller
         return view('courses.catalog', [
             'courses' => $query->paginate(12)->withQueryString(),
             'categories' => Category::orderBy('name')->get(['id', 'name', 'slug']),
+            'favoriteCourseIds' => $request->user()
+                ? \App\Models\CourseFavorite::where('user_id', $request->user()->id)->pluck('course_id')->all()
+                : [],
         ]);
     }
 
@@ -69,7 +73,8 @@ class PublicCatalogController extends Controller
             ->where('status', 'published')
             ->where('review_status', Course::REVIEW_APPROVED)
             ->with('category:id,name,slug')
-            ->withCount(['lessons', 'modules'])
+            ->withCount(['lessons', 'modules', 'visibleReviews'])
+            ->withAvg('visibleReviews', 'rating')
             ->withSum('lessons as total_duration_minutes', 'duration_minutes')
             ->latest('id')
             ->get();

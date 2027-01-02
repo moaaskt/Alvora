@@ -253,6 +253,8 @@
                 <a href="{{ route('admin.courses.index') }}" class="shrink-0 rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-700">Cursos</a>
                 <a href="{{ route('admin.users.index') }}" class="shrink-0 rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-700">Usuários</a>
                 <a href="{{ route('admin.orders.index') }}" class="shrink-0 rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-700">Pedidos</a>
+                <a href="{{ route('admin.reviews.index') }}" class="shrink-0 rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-700">Avaliações</a>
+                <a href="{{ route('admin.coupons.index') }}" class="shrink-0 rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-700">Cupons</a>
                 <a href="{{ route('admin.evasion.index') }}" class="shrink-0 rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-700">Motor de Evasão</a>
                 <a href="{{ route('admin.certificates.issued') }}" class="shrink-0 rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-700">Certificados</a>
             </nav>

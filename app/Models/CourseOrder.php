@@ -29,6 +29,8 @@ class CourseOrder extends Model
         'mp_preference_id', 'mp_payment_id', 'payment_method',
         'external_reference', 'paid_at', 'refunded_at', 'payout_status',
         'payout_paid_at', 'payout_reference', 'metadata', 'pending_key',
+        'coupon_id', 'coupon_code_snapshot', 'discount_cents',
+        'original_amount_cents',
     ];
 
     /**
@@ -52,6 +54,8 @@ class CourseOrder extends Model
             'commission_rate_bps' => 'integer',
             'commission_cents' => 'integer',
             'instructor_net_cents' => 'integer',
+            'discount_cents' => 'integer',
+            'original_amount_cents' => 'integer',
             'paid_at' => 'datetime',
             'refunded_at' => 'datetime',
             'payout_paid_at' => 'datetime',
@@ -78,6 +82,11 @@ class CourseOrder extends Model
     public function enrollment(): BelongsTo
     {
         return $this->belongsTo(Enrollment::class)->withoutGlobalScopes();
+    }
+
+    public function coupon(): BelongsTo
+    {
+        return $this->belongsTo(Coupon::class);
     }
 
     public function isPaid(): bool

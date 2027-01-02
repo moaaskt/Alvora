@@ -22,6 +22,7 @@ class CourseOrderService
 {
     public function __construct(
         protected MercadoPagoService $mercadoPago,
+        protected CouponService $coupons = new CouponService,
     ) {}
 
     public function assertSellable(Course $course): void
@@ -103,11 +104,14 @@ class CourseOrderService
     }
 
     /**
-     * Cria (ou reaproveita) o pedido pendente e devolve a URL do checkout.
+     * Cria (ou reaproveita/atualiza) o pedido pendente e devolve a URL do
+     * checkout. Com cupom (Onda 1): desconto e snapshot no pedido, comissão
+     * sobre o valor efetivamente pago e reserva atômica do uso — pedido
+     * pendente com cupom diferente é atualizado, nunca duplicado.
      *
      * @return array{order: CourseOrder, checkout_url: string}
      */
-    public function startCheckout(User $buyer, Course $course): array
+    public function startCheckout(User $buyer, Course $course, ?string $couponCode = null): array
     {
         $this->assertSellable($course);
 
@@ -131,46 +135,89 @@ class CourseOrderService
             throw new DomainException('Este curso ainda não está liberado para venda: o instrutor precisa configurar o recebimento.');
         }
 
-        $order = DB::transaction(function () use ($buyer, $course) {
+        $couponCode = $couponCode !== null && trim($couponCode) !== '' ? trim($couponCode) : null;
+
+        $order = DB::transaction(function () use ($buyer, $course, $couponCode) {
             $pending = CourseOrder::where('buyer_id', $buyer->id)
                 ->where('course_id', $course->id)
                 ->where('status', CourseOrder::STATUS_PENDING)
-                ->where('amount_cents', (int) $course->price_cents)
                 ->latest('id')
                 ->lockForUpdate()
                 ->first();
 
-            if ($pending) {
-                return $pending;
-            }
+            // Valida o cupom já sabendo qual pedido pendente pode ser
+            // atualizado (o uso dele não conta contra o próprio aluno).
+            $preview = $couponCode
+                ? $this->coupons->preview($couponCode, $buyer, $course, $pending?->id)
+                : null;
+
+            $price = (int) $course->price_cents;
+            $discount = $preview['discount_cents'] ?? 0;
+            $amount = $price - $discount;
+            $coupon = $preview['coupon'] ?? null;
 
             $commissionBps = (int) ($course->commission_rate_bps
                 ?? $course->instructor?->instructorProfile?->commission_rate_bps
                 ?? 3000);
-            $amount = (int) $course->price_cents;
+            // Comissão sobre o valor efetivamente pago (com desconto).
             $commission = (int) round($amount * $commissionBps / 10000);
 
+            $attributes = [
+                'amount_cents' => $amount,
+                'commission_rate_bps' => $commissionBps,
+                'commission_cents' => $commission,
+                'instructor_net_cents' => $amount - $commission,
+                'coupon_id' => $coupon?->id,
+                'coupon_code_snapshot' => $coupon?->code,
+                'discount_cents' => $discount,
+                'original_amount_cents' => $price,
+            ];
+
+            if ($pending) {
+                $sameCoupon = (int) ($pending->coupon_id ?? 0) === (int) ($coupon?->id ?? 0);
+
+                if ($sameCoupon && (int) $pending->amount_cents === $amount) {
+                    return $pending; // reaproveita: mesma reserva, mesmo checkout
+                }
+
+                // Troca de cupom/preço no pedido pendente: libera a reserva
+                // antiga e reserva a nova, tudo na mesma transação.
+                if (! $sameCoupon) {
+                    if ($coupon && ! $this->coupons->reserve($coupon)) {
+                        throw new DomainException('Este cupom atingiu o limite de usos.');
+                    }
+                    $this->coupons->release($pending->coupon_id);
+                }
+
+                $pending->update($attributes);
+
+                return $pending->fresh();
+            }
+
+            if ($coupon && ! $this->coupons->reserve($coupon)) {
+                throw new DomainException('Este cupom atingiu o limite de usos.');
+            }
+
             try {
-                return CourseOrder::create([
+                return CourseOrder::create(array_merge($attributes, [
                     'buyer_id' => $buyer->id,
                     'course_id' => $course->id,
                     'instructor_id' => $course->instructor_id,
                     'status' => CourseOrder::STATUS_PENDING,
-                    'amount_cents' => $amount,
-                    'commission_rate_bps' => $commissionBps,
-                    'commission_cents' => $commission,
-                    'instructor_net_cents' => $amount - $commission,
                     'currency' => $course->currency ?: 'BRL',
                     'external_reference' => 'course_order_'.Str::uuid(),
                     'payout_status' => CourseOrder::PAYOUT_PENDING,
-                ]);
+                ]));
             } catch (\Illuminate\Database\QueryException $e) {
                 // Fase 13: checkout duplo simultâneo — a unique em
                 // pending_key garante um só pedido pendente; o perdedor
-                // reaproveita o pedido do vencedor (mesmo checkout).
+                // reaproveita o pedido do vencedor (mesmo checkout) e
+                // devolve a reserva de cupom que tinha feito.
                 if (! $this->isUniqueViolation($e)) {
                     throw $e;
                 }
+
+                $this->coupons->release($coupon?->id);
 
                 return CourseOrder::where('pending_key', $buyer->id.':'.$course->id)
                     ->firstOrFail();
@@ -281,6 +328,12 @@ class CourseOrderService
             }
 
             if (in_array($status, ['rejected', 'cancelled'], true) && ! $order->isPaid()) {
+                // Onda 1: pagamento que não aconteceu libera a reserva do
+                // cupom — só na transição (webhook repetido não libera 2x).
+                if ($order->status === CourseOrder::STATUS_PENDING) {
+                    $this->coupons->release($order->coupon_id);
+                }
+
                 $order->update([
                     'status' => $status === 'cancelled'
                         ? CourseOrder::STATUS_CANCELLED

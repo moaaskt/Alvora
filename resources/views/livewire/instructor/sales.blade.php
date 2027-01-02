@@ -61,6 +61,9 @@
                                     <td class="px-5 py-3.5">
                                         <div class="font-semibold text-slate-900">{{ $order->course->title }}</div>
                                         <div class="text-xs text-slate-500">{{ $order->buyer->name }} · {{ $order->created_at->format('d/m/Y') }}</div>
+                                        @if($order->coupon_code_snapshot)
+                                            <div class="text-xs text-emerald-700 font-medium">Cupom {{ $order->coupon_code_snapshot }} · −{{ \App\Models\CourseOrder::formatCents($order->discount_cents) }} sobre {{ \App\Models\CourseOrder::formatCents($order->original_amount_cents ?? $order->amount_cents) }}</div>
+                                        @endif
                                     </td>
                                     <td class="px-5 py-3.5">
                                         <span class="inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold border {{ $order->status === 'paid' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : ($order->status === 'pending' ? 'bg-amber-50 text-amber-700 border-amber-200' : 'bg-slate-100 text-slate-600 border-slate-200') }}">

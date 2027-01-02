@@ -111,6 +111,12 @@
                                 @endif
 
                                 <div class="mt-auto pt-5">
+                                    @php $rating = $course->ratingSummary(); @endphp
+                                    @if($rating['count'] > 0)
+                                        <div class="mb-3">
+                                            <x-course-rating :average="$rating['average']" :count="$rating['count']" />
+                                        </div>
+                                    @endif
                                     <div class="flex items-center gap-4 text-[13px] text-edtech-muted mb-4">
                                         <span>{{ $course->lessons_count }} aulas</span>
                                         <span>{{ $course->modules_count }} módulos</span>
@@ -121,10 +127,13 @@
                                             <div class="text-[11px] font-semibold uppercase tracking-wider text-edtech-muted">{{ $course->isFree() ? 'Curso gratuito' : 'Investimento' }}</div>
                                             <div class="text-2xl font-extrabold text-edtech-text leading-tight">{{ $course->formattedPrice() }}</div>
                                         </div>
-                                        <a href="{{ route('courses.public.show', $course->slug) }}"
-                                           class="inline-flex items-center justify-center px-5 py-2.5 rounded-xl bg-edtech-blue hover:bg-edtech-blue-hover text-white text-sm font-semibold transition-colors">
-                                            Ver curso
-                                        </a>
+                                        <div class="flex items-center gap-2 shrink-0">
+                                            <x-favorite-button :course="$course" :is-favorite="in_array($course->id, $favoriteCourseIds ?? [])" />
+                                            <a href="{{ route('courses.public.show', $course->slug) }}"
+                                               class="inline-flex items-center justify-center px-5 py-2.5 rounded-xl bg-edtech-blue hover:bg-edtech-blue-hover text-white text-sm font-semibold transition-colors">
+                                                Ver curso
+                                            </a>
+                                        </div>
                                     </div>
                                 </div>
                             </div>

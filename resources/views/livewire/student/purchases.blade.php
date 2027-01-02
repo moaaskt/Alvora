@@ -48,6 +48,12 @@
                                 @if($order->paid_at) · Pago em {{ $order->paid_at->format('d/m/Y') }} @endif
                                 @if($order->payment_method) · {{ strtoupper($order->payment_method) }} @endif
                             </p>
+                            @if($order->coupon_code_snapshot)
+                                <p class="text-[13px] text-emerald-700 font-medium mt-1">
+                                    Cupom {{ $order->coupon_code_snapshot }} · você economizou {{ \App\Models\CourseOrder::formatCents($order->discount_cents) }}
+                                    (de {{ \App\Models\CourseOrder::formatCents($order->original_amount_cents ?? $order->amount_cents) }})
+                                </p>
+                            @endif
                         </div>
                         <div class="text-left sm:text-right shrink-0">
                             <div class="text-xl font-extrabold text-edtech-text tabular-nums">{{ \App\Models\CourseOrder::formatCents($order->amount_cents) }}</div>

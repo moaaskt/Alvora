@@ -61,6 +61,10 @@
                                 <div class="mt-auto pt-5 flex items-end justify-between gap-3">
                                     <div>
                                         <div class="text-[13px] text-edtech-muted">{{ $course->lessons_count }} aulas · acesso vitalício</div>
+                                        @php $rating = $course->ratingSummary(); @endphp
+                                        @if($rating['count'] > 0)
+                                            <div class="mt-1.5"><x-course-rating :average="$rating['average']" :count="$rating['count']" /></div>
+                                        @endif
                                         <div class="text-2xl font-extrabold text-edtech-text leading-tight">{{ $course->formattedPrice() }}</div>
                                     </div>
                                     <a href="{{ route('courses.public.show', $course->slug) }}"

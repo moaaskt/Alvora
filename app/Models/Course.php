@@ -172,6 +172,46 @@ class Course extends Model
         return $this->hasMany(CourseOrder::class);
     }
 
+    /** Avaliações dos alunos (Onda 1); pública é só a visível. */
+    public function reviews(): HasMany
+    {
+        return $this->hasMany(CourseReview::class);
+    }
+
+    public function visibleReviews(): HasMany
+    {
+        return $this->hasMany(CourseReview::class)->where('is_hidden', false);
+    }
+
+    public function favorites(): HasMany
+    {
+        return $this->hasMany(CourseFavorite::class);
+    }
+
+    /**
+     * Média/contagem reais das avaliações visíveis.
+     * Sem avaliação: average null — a tela não mostra estrela nenhuma.
+     * Usa os agregados eager-loaded (visible_reviews_avg_rating /
+     * visible_reviews_count) quando presentes, senão consulta.
+     *
+     * @return array{average: ?float, count: int}
+     */
+    public function ratingSummary(): array
+    {
+        if (array_key_exists('visible_reviews_count', $this->attributes)) {
+            $count = (int) $this->attributes['visible_reviews_count'];
+            $avg = $this->attributes['visible_reviews_avg_rating'] ?? null;
+        } else {
+            $count = $this->visibleReviews()->count();
+            $avg = $count > 0 ? $this->visibleReviews()->avg('rating') : null;
+        }
+
+        return [
+            'average' => $count > 0 && $avg !== null ? round((float) $avg, 1) : null,
+            'count' => $count,
+        ];
+    }
+
     public function formattedPrice(): string
     {
         if ((int) $this->price_cents === 0) {

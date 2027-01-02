@@ -140,6 +140,22 @@
                     </div>
                 </a>
 
+                <!-- Avaliações de Cursos -->
+                <a class="flex items-center justify-between px-space-sm py-2 rounded-lg font-body-md text-body-md transition-colors {{ request()->routeIs('admin.reviews.*') ? 'bg-primary-container text-on-primary font-semibold shadow-sm' : 'text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface' }}" href="{{ route('admin.reviews.index') }}">
+                    <div class="flex items-center gap-space-sm">
+                        <x-icon name="star" class="w-5 h-5 shrink-0" />
+                        <span>Avaliações</span>
+                    </div>
+                </a>
+
+                <!-- Cupons de Desconto -->
+                <a class="flex items-center justify-between px-space-sm py-2 rounded-lg font-body-md text-body-md transition-colors {{ request()->routeIs('admin.coupons.*') ? 'bg-primary-container text-on-primary font-semibold shadow-sm' : 'text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface' }}" href="{{ route('admin.coupons.index') }}">
+                    <div class="flex items-center gap-space-sm">
+                        <x-icon name="ticket-perforated" class="w-5 h-5 shrink-0" />
+                        <span>Cupons</span>
+                    </div>
+                </a>
+
                 <!-- Motor de Evasão -->
                 <a class="flex items-center justify-between px-space-sm py-2 rounded-lg font-body-md text-body-md transition-colors {{ request()->routeIs('admin.evasion.*') ? 'bg-primary-container text-on-primary font-semibold shadow-sm' : 'text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface' }}" href="{{ route('admin.evasion.index') }}">
                     <div class="flex items-center gap-space-sm">
