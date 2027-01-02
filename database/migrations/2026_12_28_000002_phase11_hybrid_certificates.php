@@ -96,6 +96,13 @@ return new class extends Migration
         });
 
         // Sai a unicidade rígida aluno+curso; entra um válido por matrícula.
+        // Fase 13: no MySQL o índice único também sustenta as FKs de
+        // user_id/course_id, então o drop falhava em silêncio (try/catch) e
+        // a reemissão quebrava só em MySQL. Índices simples primeiro.
+        Schema::table('certificates', function (Blueprint $table) {
+            $table->index('user_id', 'certificates_user_id_index');
+            $table->index('course_id', 'certificates_course_id_index');
+        });
         try {
             Schema::table('certificates', function (Blueprint $table) {
                 $table->dropUnique(['user_id', 'course_id']);
@@ -141,6 +148,8 @@ return new class extends Migration
     {
         Schema::table('certificates', function (Blueprint $table) {
             $table->dropUnique('certificates_one_valid_per_enrollment');
+            // Fase 13: este unique faltava no down() e ficava órfão no rollback.
+            $table->dropUnique('certificates_one_valid_per_user_course');
             $table->dropUnique('certificates_one_valid_per_track_enrollment');
             $table->dropConstrainedForeignId('enrollment_id');
             $table->dropConstrainedForeignId('course_order_id');

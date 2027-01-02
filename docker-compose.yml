@@ -4,8 +4,55 @@
 # Horizon/Reverb/Octane NÃO são dependências instaladas; tempo real via
 # WebSocket fica para uma fase futura (broadcast padrão: log).
 # Senhas não têm default: defina DB_PASSWORD e DB_ROOT_PASSWORD no .env.
+# Fase 13: MAIL_* precisa estar configurado no .env de produção (sem isso o
+# mailer padrão smtp aponta pra 127.0.0.1:2525 e o e-mail não sai). A porta
+# do app é parametrizável (APP_BIND): atrás de proxy reverso, use
+# APP_BIND=127.0.0.1. Limites de recurso são opcionais por variável
+# (APP_MEM_LIMIT etc.) — a Fase 13 mede, a hospedagem é decisão do Moacir.
+# Fase 13 — ambiente compartilhado dos três containers PHP (app, worker,
+# scheduler). Antes o worker/scheduler recebiam menos variáveis que o app
+# e nenhum serviço definia MAIL_*: e-mail de certificado/intervenção caía
+# no mailer `log` sem erro visível. Agora os três recebem o mesmo conjunto,
+# incluindo mail e log diário com retenção.
+x-php-env: &php-env
+  APP_NAME: "${APP_NAME:-Alvora}"
+  APP_ENV: "${APP_ENV:-production}"
+  APP_KEY: "${APP_KEY:?Defina APP_KEY no .env}"
+  APP_DEBUG: "${APP_DEBUG:-false}"
+  APP_URL: "${APP_URL:-http://localhost:8000}"
+  LOG_CHANNEL: "${LOG_CHANNEL:-daily}"
+  LOG_LEVEL: "${LOG_LEVEL:-warning}"
+  DB_CONNECTION: mysql
+  DB_HOST: mysql
+  DB_PORT: 3306
+  DB_DATABASE: ${DB_DATABASE:-alvora}
+  DB_USERNAME: ${DB_USERNAME:-alvora}
+  DB_PASSWORD: "${DB_PASSWORD:?Defina DB_PASSWORD no .env}"
+  CACHE_STORE: redis
+  QUEUE_CONNECTION: redis
+  SESSION_DRIVER: redis
+  REDIS_HOST: redis
+  REDIS_PORT: 6379
+  REDIS_PASSWORD: "${REDIS_PASSWORD:-}"
+  BROADCAST_CONNECTION: "${BROADCAST_CONNECTION:-log}"
+  MAIL_MAILER: "${MAIL_MAILER:-smtp}"
+  MAIL_SCHEME: "${MAIL_SCHEME:-}"
+  MAIL_HOST: "${MAIL_HOST:-127.0.0.1}"
+  MAIL_PORT: "${MAIL_PORT:-2525}"
+  MAIL_USERNAME: "${MAIL_USERNAME:-}"
+  MAIL_PASSWORD: "${MAIL_PASSWORD:-}"
+  MAIL_FROM_ADDRESS: "${MAIL_FROM_ADDRESS:-hello@example.com}"
+  MAIL_FROM_NAME: "${MAIL_FROM_NAME:-Alvora}"
+  GROQ_API_KEY: "${GROQ_API_KEY:-}"
+  GROQ_MODEL: "${GROQ_MODEL:-llama-3.3-70b-versatile}"
+  OPENROUTER_API_KEY: "${OPENROUTER_API_KEY:-}"
+  MERCADO_PAGO_ACCESS_TOKEN: "${MERCADO_PAGO_ACCESS_TOKEN:-}"
+  MERCADO_PAGO_PUBLIC_KEY: "${MERCADO_PAGO_PUBLIC_KEY:-}"
+  MERCADO_PAGO_WEBHOOK_SECRET: "${MERCADO_PAGO_WEBHOOK_SECRET:-}"
+
 services:
   mysql:
+    mem_limit: "${MYSQL_MEM_LIMIT:-512m}"
     image: mysql:8.0
     container_name: alvora_mysql
     restart: unless-stopped
@@ -27,6 +74,7 @@ services:
       start_period: 15s
 
   redis:
+    mem_limit: "${REDIS_MEM_LIMIT:-128m}"
     image: redis:7-alpine
     container_name: alvora_redis
     restart: unless-stopped
@@ -46,6 +94,7 @@ services:
       start_period: 5s
 
   app:
+    mem_limit: "${APP_MEM_LIMIT:-512m}"
     build:
       context: .
       dockerfile: Dockerfile
@@ -57,36 +106,13 @@ services:
       redis:
         condition: service_healthy
     environment:
-      APP_NAME: "${APP_NAME:-Alvora}"
-      APP_ENV: "${APP_ENV:-production}"
-      APP_KEY: "${APP_KEY:?Defina APP_KEY no .env}"
-      APP_DEBUG: "${APP_DEBUG:-false}"
-      APP_URL: "${APP_URL:-http://localhost:8000}"
+      <<: *php-env
       RUN_MIGRATIONS: "true"
       RUN_SEEDERS: "${RUN_SEEDERS:-false}"
       ALLOW_DEMO_SEED_IN_PRODUCTION: "${ALLOW_DEMO_SEED_IN_PRODUCTION:-false}"
       SEED_DEMO_PASSWORD: "${SEED_DEMO_PASSWORD:-}"
-      DB_CONNECTION: mysql
-      DB_HOST: mysql
-      DB_PORT: 3306
-      DB_DATABASE: ${DB_DATABASE:-alvora}
-      DB_USERNAME: ${DB_USERNAME:-alvora}
-      DB_PASSWORD: "${DB_PASSWORD:?Defina DB_PASSWORD no .env}"
-      CACHE_STORE: redis
-      QUEUE_CONNECTION: redis
-      SESSION_DRIVER: redis
-      REDIS_HOST: redis
-      REDIS_PORT: 6379
-      REDIS_PASSWORD: "${REDIS_PASSWORD:-}"
-      BROADCAST_CONNECTION: "${BROADCAST_CONNECTION:-log}"
-      GROQ_API_KEY: "${GROQ_API_KEY:-}"
-      GROQ_MODEL: "${GROQ_MODEL:-llama-3.3-70b-versatile}"
-      OPENROUTER_API_KEY: "${OPENROUTER_API_KEY:-}"
-      MERCADO_PAGO_ACCESS_TOKEN: "${MERCADO_PAGO_ACCESS_TOKEN:-}"
-      MERCADO_PAGO_PUBLIC_KEY: "${MERCADO_PAGO_PUBLIC_KEY:-}"
-      MERCADO_PAGO_WEBHOOK_SECRET: "${MERCADO_PAGO_WEBHOOK_SECRET:-}"
     ports:
-      - "${APP_PORT:-8000}:8000"
+      - "${APP_BIND:-0.0.0.0}:${APP_PORT:-8000}:8000"
     volumes:
       - alvora_storage:/app/storage
     networks: [alvora_network]
@@ -98,6 +124,7 @@ services:
       start_period: 20s
 
   worker:
+    mem_limit: "${WORKER_MEM_LIMIT:-256m}"
     build:
       context: .
       dockerfile: Dockerfile
@@ -112,28 +139,14 @@ services:
       redis:
         condition: service_healthy
     environment:
-      APP_ENV: "${APP_ENV:-production}"
-      APP_KEY: "${APP_KEY:?Defina APP_KEY no .env}"
+      <<: *php-env
       RUN_MIGRATIONS: "false"
-      DB_CONNECTION: mysql
-      DB_HOST: mysql
-      DB_PORT: 3306
-      DB_DATABASE: ${DB_DATABASE:-alvora}
-      DB_USERNAME: ${DB_USERNAME:-alvora}
-      DB_PASSWORD: "${DB_PASSWORD:?Defina DB_PASSWORD no .env}"
-      CACHE_STORE: redis
-      QUEUE_CONNECTION: redis
-      SESSION_DRIVER: redis
-      REDIS_HOST: redis
-      REDIS_PORT: 6379
-      REDIS_PASSWORD: "${REDIS_PASSWORD:-}"
-      GROQ_API_KEY: "${GROQ_API_KEY:-}"
-      OPENROUTER_API_KEY: "${OPENROUTER_API_KEY:-}"
     volumes:
       - alvora_storage:/app/storage
     networks: [alvora_network]
 
   scheduler:
+    mem_limit: "${SCHEDULER_MEM_LIMIT:-256m}"
     build:
       context: .
       dockerfile: Dockerfile
@@ -148,21 +161,8 @@ services:
       redis:
         condition: service_healthy
     environment:
-      APP_ENV: "${APP_ENV:-production}"
-      APP_KEY: "${APP_KEY:?Defina APP_KEY no .env}"
+      <<: *php-env
       RUN_MIGRATIONS: "false"
-      DB_CONNECTION: mysql
-      DB_HOST: mysql
-      DB_PORT: 3306
-      DB_DATABASE: ${DB_DATABASE:-alvora}
-      DB_USERNAME: ${DB_USERNAME:-alvora}
-      DB_PASSWORD: "${DB_PASSWORD:?Defina DB_PASSWORD no .env}"
-      CACHE_STORE: redis
-      QUEUE_CONNECTION: redis
-      SESSION_DRIVER: redis
-      REDIS_HOST: redis
-      REDIS_PORT: 6379
-      REDIS_PASSWORD: "${REDIS_PASSWORD:-}"
     volumes:
       - alvora_storage:/app/storage
     networks: [alvora_network]

@@ -19,8 +19,13 @@ class HealthCheckAndObservabilityTest extends TestCase
                 'database' => ['status', 'latency_ms'],
                 'cache' => ['status', 'latency_ms'],
                 'storage' => ['status'],
-                'system' => ['php_version', 'laravel_version', 'memory_usage_mb', 'environment'],
+                'failed_jobs',
             ]);
+
+        // Fase 13: health público não vaza versão, ambiente nem erro cru.
+        $response->assertJsonMissingPath('system')
+            ->assertJsonMissingPath('database.error')
+            ->assertJsonMissingPath('cache.error');
 
         $this->assertEquals('ok', $response->json('status'));
         $this->assertEquals('healthy', $response->json('database.status'));
@@ -114,16 +119,12 @@ class HealthCheckAndObservabilityTest extends TestCase
             ]);
     }
 
-    public function test_observability_configurations_are_defined_and_valid(): void
+    public function test_observability_configs_do_not_fake_coverage(): void
     {
-        // Validação da config Telescope
-        $this->assertNotNull(config('telescope.enabled'));
-        $this->assertEquals('database', config('telescope.driver'));
-        $this->assertArrayHasKey('watchers', config('telescope'));
-
-        // Validação da config Sentry
-        $this->assertEquals(0.2, config('sentry.traces_sample_rate'));
-        $this->assertEquals(0.1, config('sentry.profiles_sample_rate'));
-        $this->assertFalse(config('sentry.send_default_pii'));
+        // Fase 13: Sentry/Telescope/Horizon não são pacotes instalados; as
+        // configs órfãs foram neutralizadas pra não fingir cobertura.
+        $this->assertFalse(config('telescope.enabled'));
+        $this->assertFalse(config('sentry.enabled'));
+        $this->assertFalse(config('horizon.enabled'));
     }
 }

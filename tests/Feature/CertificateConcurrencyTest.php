@@ -27,7 +27,7 @@ class CertificateConcurrencyTest extends TestCase
         if (DB::connection()->getDriverName() !== 'mysql') {
             $this->markTestSkipped(
                 'O teste de concorrência multi-processo real requer ambiente MySQL 8 (InnoDB). ' .
-                'Execute no container: docker compose exec app php artisan test --filter=CertificateConcurrencyTest'
+                'Execute com: php artisan test -c phpunit.mysql.xml --filter=CertificateConcurrencyTest'
             );
         }
 
@@ -135,8 +135,8 @@ class CertificateConcurrencyTest extends TestCase
                 'require "%s/vendor/autoload.php"; ' .
                 '$app = require_once "%s/bootstrap/app.php"; ' .
                 '$app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap(); ' .
-                '$user = App\Models\User::find(%d); ' .
-                '$course = App\Models\Course::find(%d); ' .
+                '$user = App\Models\User::withoutGlobalScopes()->find(%d); ' .
+                '$course = App\Models\Course::withoutGlobalScopes()->find(%d); ' .
                 'touch("%s"); ' .
                 'while (!file_exists("%s")) { usleep(200); } ' .
                 '$cert = app(App\Services\CertificateService::class)->getOrCreateCertificate($user, $course); ' .

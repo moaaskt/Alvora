@@ -228,7 +228,7 @@ class CertificateService
             return $certificate;
         };
 
-        return DB::transactionLevel() > 0 ? $issue() : DB::transaction($issue);
+        return DB::transactionLevel() > 0 ? $issue() : DB::transaction($issue, 3);
     }
 
     /** Certificado final da trilha quando todos os cursos foram concluídos. */
@@ -237,13 +237,6 @@ class CertificateService
         $track = LearningTrack::withoutGlobalScopes()->find($trackEnrollment->track_id);
         if (! $track || ! ($track->certificate_enabled ?? true)) {
             return null;
-        }
-
-        $existing = Certificate::withoutGlobalScopes()
-            ->where('track_enrollment_id', $trackEnrollment->id)
-            ->where('status', Certificate::STATUS_ISSUED)->first();
-        if ($existing) {
-            return $existing;
         }
 
         $courses = $track->publishedCourses;
@@ -261,41 +254,70 @@ class CertificateService
             }
         }
 
-        $user = User::withoutGlobalScopes()->findOrFail($trackEnrollment->user_id);
-        $workload = (int) $courses->sum(fn (Course $course) => $course->lessons()->sum('duration_minutes'));
-        $issuedAt = now();
-        $issuerName = $track->company?->name ?? 'Alvora';
+        // Fase 13: mesmo padrão do certificado de curso — transação com
+        // trava na matrícula da trilha e recuperação de colisão da unique.
+        // Dois gatilhos simultâneos (listener + carteira) emitem um só
+        // certificado e nenhum dos dois devolve exceção pro aluno.
+        $issue = function () use ($trackEnrollment, $track, $courses) {
+            TrackEnrollment::withoutGlobalScopes()
+                ->whereKey($trackEnrollment->id)->lockForUpdate()->firstOrFail();
 
-        $certificate = Certificate::withoutGlobalScopes()->create([
-            'company_id' => $track->company_id,
-            'user_id' => $user->id,
-            'course_id' => null,
-            'learning_track_id' => $track->id,
-            'track_enrollment_id' => $trackEnrollment->id,
-            'template_version_id' => app(CertificateTemplateResolver::class)
-                ->resolveForTrack($track)?->id,
-            'status' => Certificate::STATUS_ISSUED,
-            'active_key' => 1,
-            'issuer_type' => $track->company_id ? 'company' : 'platform',
-            'issuer_name' => $issuerName,
-            'total_hours_minutes' => $workload,
-            'snapshot' => [
-                'mode' => 'original',
-                'student_name' => $user->name,
-                'course_title' => $track->title,
-                'track_title' => $track->title,
-                'company_name' => $track->company_id ? $issuerName : null,
-                'issuer_type' => $track->company_id ? 'company' : 'platform',
-                'issuer_name' => $issuerName,
-                'workload_minutes' => $workload,
-                'captured_at' => $issuedAt->toIso8601String(),
-            ],
-            'issued_at' => $issuedAt,
-        ]);
+            $existing = Certificate::withoutGlobalScopes()
+                ->where('track_enrollment_id', $trackEnrollment->id)
+                ->where('status', Certificate::STATUS_ISSUED)
+                ->lockForUpdate()->first();
+            if ($existing) {
+                return $existing;
+            }
 
-        $this->notifyIssued($certificate);
+            $user = User::withoutGlobalScopes()->findOrFail($trackEnrollment->user_id);
+            $workload = (int) $courses->sum(fn (Course $course) => $course->lessons()->sum('duration_minutes'));
+            $issuedAt = now();
+            $issuerName = $track->company?->name ?? 'Alvora';
 
-        return $certificate;
+            try {
+                $certificate = Certificate::withoutGlobalScopes()->create([
+                    'company_id' => $track->company_id,
+                    'user_id' => $user->id,
+                    'course_id' => null,
+                    'learning_track_id' => $track->id,
+                    'track_enrollment_id' => $trackEnrollment->id,
+                    'template_version_id' => app(CertificateTemplateResolver::class)
+                        ->resolveForTrack($track)?->id,
+                    'status' => Certificate::STATUS_ISSUED,
+                    'active_key' => 1,
+                    'issuer_type' => $track->company_id ? 'company' : 'platform',
+                    'issuer_name' => $issuerName,
+                    'total_hours_minutes' => $workload,
+                    'snapshot' => [
+                        'mode' => 'original',
+                        'student_name' => $user->name,
+                        'course_title' => $track->title,
+                        'track_title' => $track->title,
+                        'company_name' => $track->company_id ? $issuerName : null,
+                        'issuer_type' => $track->company_id ? 'company' : 'platform',
+                        'issuer_name' => $issuerName,
+                        'workload_minutes' => $workload,
+                        'captured_at' => $issuedAt->toIso8601String(),
+                    ],
+                    'issued_at' => $issuedAt,
+                ]);
+            } catch (\Illuminate\Database\QueryException $e) {
+                if (! $this->isUniqueConstraintViolation($e)) {
+                    throw $e;
+                }
+                $certificate = Certificate::withoutGlobalScopes()
+                    ->where('track_enrollment_id', $trackEnrollment->id)
+                    ->where('status', Certificate::STATUS_ISSUED)
+                    ->firstOrFail();
+            }
+
+            $this->notifyIssued($certificate);
+
+            return $certificate;
+        };
+
+        return DB::transactionLevel() > 0 ? $issue() : DB::transaction($issue, 3);
     }
 
     /** Revoga com auditoria, sem apagar histórico nem reutilizar o código. */

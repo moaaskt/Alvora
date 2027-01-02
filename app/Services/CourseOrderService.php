@@ -75,17 +75,31 @@ class CourseOrderService
                 return $enrollment->fresh();
             }
 
-            return Enrollment::create([
-                'company_id' => null,
-                'user_id' => $buyer->id,
-                'course_id' => $course->id,
-                'status' => 'active',
-                'progress_percent' => 0,
-                'enrolled_at' => now(),
-                'expires_at' => null,
-                'source' => 'free',
-            ]);
-        });
+            try {
+                return Enrollment::create([
+                    'company_id' => null,
+                    'user_id' => $buyer->id,
+                    'course_id' => $course->id,
+                    'status' => 'active',
+                    'progress_percent' => 0,
+                    'enrolled_at' => now(),
+                    'expires_at' => null,
+                    'source' => 'free',
+                ]);
+            } catch (\Illuminate\Database\QueryException $e) {
+                // Fase 13: clique duplo simultâneo — a unique
+                // enrollments(user_id, course_id) escolhe o vencedor e o
+                // perdedor recebe a matrícula dele, sem exceção pro aluno.
+                if (! $this->isUniqueViolation($e)) {
+                    throw $e;
+                }
+
+                return Enrollment::withoutGlobalScopes()
+                    ->where('user_id', $buyer->id)
+                    ->where('course_id', $course->id)
+                    ->firstOrFail();
+            }
+        }, 3);
     }
 
     /**
@@ -136,20 +150,32 @@ class CourseOrderService
             $amount = (int) $course->price_cents;
             $commission = (int) round($amount * $commissionBps / 10000);
 
-            return CourseOrder::create([
-                'buyer_id' => $buyer->id,
-                'course_id' => $course->id,
-                'instructor_id' => $course->instructor_id,
-                'status' => CourseOrder::STATUS_PENDING,
-                'amount_cents' => $amount,
-                'commission_rate_bps' => $commissionBps,
-                'commission_cents' => $commission,
-                'instructor_net_cents' => $amount - $commission,
-                'currency' => $course->currency ?: 'BRL',
-                'external_reference' => 'course_order_'.Str::uuid(),
-                'payout_status' => CourseOrder::PAYOUT_PENDING,
-            ]);
-        });
+            try {
+                return CourseOrder::create([
+                    'buyer_id' => $buyer->id,
+                    'course_id' => $course->id,
+                    'instructor_id' => $course->instructor_id,
+                    'status' => CourseOrder::STATUS_PENDING,
+                    'amount_cents' => $amount,
+                    'commission_rate_bps' => $commissionBps,
+                    'commission_cents' => $commission,
+                    'instructor_net_cents' => $amount - $commission,
+                    'currency' => $course->currency ?: 'BRL',
+                    'external_reference' => 'course_order_'.Str::uuid(),
+                    'payout_status' => CourseOrder::PAYOUT_PENDING,
+                ]);
+            } catch (\Illuminate\Database\QueryException $e) {
+                // Fase 13: checkout duplo simultâneo — a unique em
+                // pending_key garante um só pedido pendente; o perdedor
+                // reaproveita o pedido do vencedor (mesmo checkout).
+                if (! $this->isUniqueViolation($e)) {
+                    throw $e;
+                }
+
+                return CourseOrder::where('pending_key', $buyer->id.':'.$course->id)
+                    ->firstOrFail();
+            }
+        }, 3);
 
         $preference = $this->mercadoPago->createCourseCheckoutPreference($order, $course, $buyer);
 
@@ -264,7 +290,7 @@ class CourseOrderService
                 ]);
             }
             // pending/in_process: pedido continua pendente, sem matrícula.
-        });
+        }, 3);
 
         return true;
     }
@@ -284,14 +310,54 @@ class CourseOrderService
             throw new DomainException('O prazo de reembolso de 7 dias já passou.');
         }
 
-        $this->mercadoPago->refundPayment($order->mp_payment_id);
-
+        // Fase 13: trava a linha ANTES de chamar o provedor. Clique duplo
+        // simultâneo espera na trava e, ao entrar, encontra o pedido já
+        // reembolsado — uma só chamada de reembolso sai daqui. Se o
+        // provedor falhar, a transação volta e nada muda localmente.
         return DB::transaction(function () use ($order) {
-            $locked = CourseOrder::whereKey($order->id)->lockForUpdate()->first();
+            $locked = CourseOrder::whereKey($order->id)->lockForUpdate()->firstOrFail();
+
+            if ($locked->status === CourseOrder::STATUS_REFUNDED) {
+                return $locked;
+            }
+
+            if (! $locked->isPaid() || ! $locked->mp_payment_id) {
+                throw new DomainException('Este pedido não tem pagamento confirmado para reembolsar.');
+            }
+
+            $this->mercadoPago->refundPayment($locked->mp_payment_id);
             $this->revokeOrderAccess($locked, (string) $locked->mp_payment_id);
 
             return $locked->fresh();
-        });
+        }, 3);
+    }
+
+    /**
+     * Baixa manual de repasse (Pix ao instrutor), atômica: o update
+     * condicional só acerta quem ainda está pendente. Clique duplo ou dois
+     * admins — a primeira baixa vale, a segunda não sobrescreve referência
+     * nem data. Retorna true se esta chamada registrou a baixa.
+     */
+    public function markPayoutPaid(int $orderId, string $reference): bool
+    {
+        $affected = CourseOrder::whereKey($orderId)
+            ->where('status', CourseOrder::STATUS_PAID)
+            ->where('payout_status', CourseOrder::PAYOUT_PENDING)
+            ->update([
+                'payout_status' => CourseOrder::PAYOUT_PAID,
+                'payout_paid_at' => now(),
+                'payout_reference' => trim($reference),
+                'updated_at' => now(),
+            ]);
+
+        return $affected === 1;
+    }
+
+    protected function isUniqueViolation(\Illuminate\Database\QueryException $e): bool
+    {
+        return in_array((string) $e->getCode(), ['23000', '23505'], true)
+            || str_contains($e->getMessage(), 'UNIQUE constraint failed')
+            || str_contains($e->getMessage(), 'Duplicate entry');
     }
 
     protected function revokeOrderAccess(CourseOrder $order, string $paymentId): void
