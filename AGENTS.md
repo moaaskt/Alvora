@@ -32,7 +32,7 @@ Alvora é uma plataforma de treinamento corporativo (B2B) onde empresas contrata
 - **Infraestrutura Operacional:**
   - Emissão e download de certificados operam de forma síncrona sob demanda via Dompdf (`barryvdh/laravel-dompdf v3.1.2`, `dompdf/dompdf v3.1.6`).
   - Horizon, Reverb e Octane constam no Docker Compose como alvo de infraestrutura assíncrona/tempo real, mas **não são dependências obrigatórias instaladas** no runtime atual.
-- **Inteligência Artificial:** Dual-Engine: Groq API (`llama-3.3-70b-versatile` sub-1.5s chat) + OpenRouter com fallback dinâmico em 3 tiers (`deepseek-r1` ➔ `llama-3.3-70b` ➔ `qwen3`).
+- **Inteligência Artificial:** Dual-Engine: Groq API (modelo do tutor em `config/ai.php`/`GROQ_MODEL`, padrão `openai/gpt-oss-120b`) + OpenRouter com fallback dinâmico em 3 tiers (`deepseek-r1` ➔ `llama-3.3-70b` ➔ `qwen3`).
 - **Faturamento & Documentos:** Mercado Pago API v1 (Checkout Pro e Preapprovals com webhooks HMAC-SHA256) + DomPDF (certificados A4 sob demanda).
 - **Orquestração:** Docker Compose com serviços previstos (`app`, `mysql`, `redis`, `horizon`, `reverb`).
 

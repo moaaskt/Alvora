@@ -18,7 +18,7 @@ class GroqAiService
     public function __construct()
     {
         $this->apiKey = config('ai.groq.api_key', '');
-        $this->model = config('ai.groq.model', 'llama-3.3-70b-versatile');
+        $this->model = (string) config('ai.groq.model');
         $this->endpoint = config('ai.groq.endpoint', 'https://api.groq.com/openai/v1/chat/completions');
         $this->timeout = config('ai.groq.timeout', 8);
     }

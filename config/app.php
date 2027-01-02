@@ -17,6 +17,21 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Empresa de demonstração da vitrine pública (landing)
+    |--------------------------------------------------------------------------
+    |
+    | CNPJ da empresa cujos cursos publicados aparecem na landing. SEM valor
+    | padrão de propósito (Onda 0 pós-roadmap): sem esta variável, a landing
+    | não expõe empresa nenhuma e mostra o estado vazio honesto — produção
+    | nunca ganha uma vitrine por acidente. Em desenvolvimento, aponte pro
+    | CNPJ da empresa demo do seeder.
+    |
+    */
+
+    'demo_tenant_cnpj' => env('DEMO_TENANT_CNPJ') ?: null,
+
+    /*
+    |--------------------------------------------------------------------------
     | Application Environment
     |--------------------------------------------------------------------------
     |

@@ -8,7 +8,10 @@ return [
     */
     'groq' => [
         'api_key' => env('GROQ_API_KEY', ''),
-        'model' => env('GROQ_MODEL', 'llama-3.3-70b-versatile'),
+        // Padrão do plano grátis da Groq (o llama-3.3-70b-versatile saiu
+        // dele). Este é o ÚNICO lugar com nome de modelo do tutor IA:
+        // trocar de modelo é trocar GROQ_MODEL no .env, sem mexer em código.
+        'model' => env('GROQ_MODEL', 'openai/gpt-oss-120b'),
         'endpoint' => env('GROQ_ENDPOINT', 'https://api.groq.com/openai/v1/chat/completions'),
         'timeout' => 8,
     ],

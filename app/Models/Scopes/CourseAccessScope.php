@@ -73,8 +73,10 @@ class CourseAccessScope implements Scope
         if (!$user) {
             // Strictly check if executed inside the server-authorized public showcase context
             if (static::$publicShowcaseActive) {
-                $demoCnpj = config('app.demo_tenant_cnpj', '12.345.678/0001-90');
-                $demoCompanyId = \App\Models\Company::where('cnpj', $demoCnpj)->value('id');
+                $demoCnpj = config('app.demo_tenant_cnpj');
+                $demoCompanyId = $demoCnpj
+                    ? \App\Models\Company::where('cnpj', $demoCnpj)->value('id')
+                    : null;
 
                 if ($demoCompanyId) {
                     $builder->where($table . '.company_id', $demoCompanyId)

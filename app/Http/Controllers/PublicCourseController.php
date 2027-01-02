@@ -74,8 +74,10 @@ class PublicCourseController extends Controller
 
         // Fallback: If not enough related courses in same company, fetch other published demo courses
         if ($relatedCourses->count() < 3) {
-            $demoCnpj = config('app.demo_tenant_cnpj', '12.345.678/0001-90');
-            $demoCompany = Company::where('cnpj', $demoCnpj)->first();
+            $demoCnpj = config('app.demo_tenant_cnpj');
+            $demoCompany = $demoCnpj
+                ? Company::where('cnpj', $demoCnpj)->first()
+                : null;
             if ($demoCompany && $demoCompany->id !== $course->company_id) {
                 $additional = Course::withoutGlobalScopes()
                     ->where('company_id', $demoCompany->id)
@@ -109,6 +111,35 @@ class PublicCourseController extends Controller
                 ->where('status', 'active')
                 ->exists();
 
+        // Onda 1: avaliações reais (só visíveis), favorito e prévia de cupom.
+        $ratingSummary = $course->ratingSummary();
+        $reviews = $course->visibleReviews()
+            ->with('user:id,name,avatar')
+            ->latest('id')
+            ->take(20)
+            ->get();
+
+        $reviewService = app(\App\Services\CourseReviewService::class);
+        $canReview = $user ? $reviewService->canReview($user, $course) : false;
+        $ownReview = $user ? $reviewService->ownReview($user, $course) : null;
+        $isFavorite = $user
+            ? \App\Models\CourseFavorite::where('user_id', $user->id)->where('course_id', $course->id)->exists()
+            : false;
+
+        // Prévia honesta do cupom (?cupom=CODIGO): valida sem reservar uso;
+        // a validação que vale é refeita ao criar o pedido.
+        $couponPreview = null;
+        $couponError = null;
+        $couponCode = trim((string) request()->query('cupom', ''));
+        if ($couponCode !== '' && $user && $course->isIndependent() && ! $course->isFree() && ! $isEnrolled) {
+            try {
+                $couponPreview = app(\App\Services\CouponService::class)
+                    ->preview($couponCode, $user, $course);
+            } catch (\DomainException $e) {
+                $couponError = $e->getMessage();
+            }
+        }
+
         // 4. Identify free preview lesson (if any)
         $firstLesson = $course->modules->flatMap->lessons->first();
         $previewLesson = $course->modules->flatMap->lessons->firstWhere('is_free_preview', true) ?? $firstLesson;
@@ -120,6 +151,14 @@ class PublicCourseController extends Controller
             'previewLesson' => $previewLesson,
             'isPreviewMode' => $isPreviewMode,
             'payoutReady' => $payoutReady,
+            'ratingSummary' => $ratingSummary,
+            'reviews' => $reviews,
+            'canReview' => $canReview,
+            'ownReview' => $ownReview,
+            'isFavorite' => $isFavorite,
+            'couponPreview' => $couponPreview,
+            'couponError' => $couponError,
+            'couponCode' => $couponCode,
         ]);
     }
 }

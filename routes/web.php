@@ -3,10 +3,14 @@
 use App\Http\Controllers\BillingReturnController;
 use App\Http\Controllers\CertificateController;
 use App\Http\Controllers\CourseCheckoutController;
+use App\Http\Controllers\CourseFavoriteController;
+use App\Http\Controllers\CourseReviewController;
 use App\Http\Controllers\PublicCatalogController;
 use App\Http\Controllers\PublicCourseController;
 use App\Livewire\Admin\AdminBilling;
 use App\Livewire\Admin\CategoryManager;
+use App\Livewire\Admin\CouponManager;
+use App\Livewire\Admin\ReviewManager;
 use App\Livewire\Admin\CourseManager;
 use App\Livewire\Admin\Dashboard as AdminDashboard;
 use App\Livewire\Admin\EnrollmentManager;
@@ -18,6 +22,7 @@ use App\Livewire\Company\CertificateTemplateList;
 use App\Livewire\Company\CompanyBilling;
 use App\Livewire\Company\EmployeeManager;
 use App\Livewire\Company\TrackManager;
+use App\Livewire\Instructor\Coupons as InstructorCoupons;
 use App\Livewire\Instructor\CourseEditor;
 use App\Livewire\Instructor\CourseList;
 use App\Livewire\Instructor\CurriculumBuilder;
@@ -29,6 +34,7 @@ use App\Livewire\Student\LessonPlayer;
 use App\Livewire\Student\Catalog as StudentCatalog;
 use App\Livewire\Student\QuizRunner;
 use App\Livewire\Student\Certificates as StudentCertificates;
+use App\Livewire\Student\Favorites as StudentFavorites;
 use App\Livewire\Student\Purchases as StudentPurchases;
 use App\Livewire\Student\Tracks as StudentTracks;
 use Illuminate\Support\Facades\Route;
@@ -37,8 +43,12 @@ Route::get('/', function () {
     // Resolução segura de Tenant para a Vitrine Pública:
     // Identifica exclusivamente a empresa parceira de demonstração oficial (Acme Corporation Brasil).
     // Garante com rigor que cursos e dados privados de outros tenants jamais sejam vazados.
-    $demoCnpj = config('app.demo_tenant_cnpj', '12.345.678/0001-90');
-    $demoCompany = \App\Models\Company::where('cnpj', $demoCnpj)->first();
+    // Sem DEMO_TENANT_CNPJ configurado não há vitrine: coleções vazias e a
+    // landing mostra o estado vazio honesto (nunca uma empresa por acidente).
+    $demoCnpj = config('app.demo_tenant_cnpj');
+    $demoCompany = $demoCnpj
+        ? \App\Models\Company::where('cnpj', $demoCnpj)->first()
+        : null;
 
     $showcaseCourses = collect();
     $featuredInstructors = collect();
@@ -209,6 +219,13 @@ Route::middleware(['auth', 'subscription.active'])->group(function () {
     Route::get('/aluno/trilhas', StudentTracks::class)->name('student.tracks');
     Route::get('/aluno/catalogo', StudentCatalog::class)->name('student.catalog');
     Route::get('/aluno/compras', StudentPurchases::class)->name('student.purchases');
+    Route::get('/aluno/favoritos', StudentFavorites::class)->name('student.favorites');
+    Route::post('/cursos/{slug}/favoritar', [CourseFavoriteController::class, 'toggle'])
+        ->middleware('throttle:60,1')
+        ->name('courses.favorite.toggle');
+    Route::post('/cursos/{slug}/avaliar', [CourseReviewController::class, 'store'])
+        ->middleware('throttle:20,1')
+        ->name('courses.reviews.store');
     Route::get('/aluno/certificados', StudentCertificates::class)->name('student.certificates');
     Route::get('/aluno/certificados/{certificate}/baixar', [CertificateController::class, 'downloadById'])->name('student.certificate.download');
     Route::post('/cursos/{slug}/comprar', [CourseCheckoutController::class, 'store'])
@@ -254,6 +271,8 @@ Route::middleware(['auth', 'subscription.active'])->group(function () {
         Route::get('/matriculas/novo', EnrollmentManager::class)->name('enrollments.create');
         Route::get('/faturamento', AdminBilling::class)->name('billing');
         Route::get('/pedidos', OrderManager::class)->name('orders.index');
+        Route::get('/avaliacoes', ReviewManager::class)->name('reviews.index');
+        Route::get('/cupons', CouponManager::class)->name('coupons.index');
         Route::get('/evasao', AdminEvasionPanel::class)->name('evasion.index');
         Route::get('/cursos', CourseManager::class)->name('courses.index');
         Route::get('/cursos/novo', CourseEditor::class)->name('courses.create');
@@ -277,6 +296,7 @@ Route::middleware(['auth', 'subscription.active'])->group(function () {
         Route::get('/cursos/{course}/quizzes/{quiz}/editar', QuizEditor::class)->name('courses.quizzes.edit');
         Route::get('/quizzes/{quiz}/editar', QuizEditor::class)->name('quizzes.edit');
         Route::get('/vendas', InstructorSales::class)->name('sales');
+        Route::get('/cupons', InstructorCoupons::class)->name('coupons');
         Route::get('/retencao', InstructorRetention::class)->name('retention');
         Route::get('/certificados', IssuedCertificates::class)->name('certificates');
     });

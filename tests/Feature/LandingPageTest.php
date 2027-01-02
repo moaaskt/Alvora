@@ -32,6 +32,8 @@ class LandingPageTest extends TestCase
 
     public function test_landing_page_displays_only_published_demo_courses_and_never_leaks_other_tenants(): void
     {
+        // Onda 0: vitrine demo só com configuração explícita (sem fallback).
+        config(['app.demo_tenant_cnpj' => '12.345.678/0001-90']);
         // 1. Empresa de Demonstração Oficial
         $demoCompany = \App\Models\Company::firstOrCreate(
             ['cnpj' => '12.345.678/0001-90'],

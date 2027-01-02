@@ -144,6 +144,9 @@ class PublicCourseTest extends TestCase
 
     public function test_landing_page_course_catalog_links_to_public_course_detail(): void
     {
+        // Onda 0: vitrine demo só com configuração explícita (sem fallback).
+        config(['app.demo_tenant_cnpj' => '12.345.678/0001-90']);
+
         $response = $this->get('/');
 
         $response->assertStatus(200);
