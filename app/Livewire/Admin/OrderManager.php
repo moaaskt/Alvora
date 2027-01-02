@@ -29,19 +29,16 @@ class OrderManager extends Component
             'payoutReference.required' => 'Informe a referência do Pix enviado ao instrutor.',
         ]);
 
-        $order = CourseOrder::findOrFail($orderId);
+        // Fase 13: baixa atômica no serviço — clique duplo não sobrescreve
+        // a referência/data da primeira baixa registrada.
+        $paid = app(\App\Services\CourseOrderService::class)
+            ->markPayoutPaid($orderId, $this->payoutReference);
 
-        if ($order->status !== CourseOrder::STATUS_PAID || $order->payout_status !== CourseOrder::PAYOUT_PENDING) {
+        if (! $paid) {
             $this->feedback = 'Este pedido não tem repasse pendente.';
 
             return;
         }
-
-        $order->update([
-            'payout_status' => CourseOrder::PAYOUT_PAID,
-            'payout_paid_at' => now(),
-            'payout_reference' => trim($this->payoutReference),
-        ]);
 
         $this->payoutReference = '';
         $this->payingOrderId = null;

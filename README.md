@@ -4,10 +4,10 @@
 **LMS B2B com IA anti-evasão: prevê quem vai abandonar o treinamento e intervém antes que aconteça.**
 
 
-![Tests](https://img.shields.io/badge/tests-84%20passed%20%C2%B7%20329%20assertions-brightgreen?logo=phpunit&logoColor=white)
+![Tests](https://img.shields.io/badge/tests-407%20passed%20em%20MySQL%208-brightgreen?logo=phpunit&logoColor=white)
 ![PHP](https://img.shields.io/badge/PHP-8.3-777BB4?logo=php&logoColor=white)
-![Laravel](https://img.shields.io/badge/Laravel-12-FF2D20?logo=laravel&logoColor=white)
-![Livewire](https://img.shields.io/badge/Livewire-3-FB70A9?logo=livewire&logoColor=white)
+![Laravel](https://img.shields.io/badge/Laravel-13-FF2D20?logo=laravel&logoColor=white)
+![Livewire](https://img.shields.io/badge/Livewire-4-FB70A9?logo=livewire&logoColor=white)
 ![License](https://img.shields.io/badge/license-MIT-blue)
 
 </div>
@@ -40,15 +40,12 @@ Implementação: [`EvasionRiskCalculatorService`](app/Services/EvasionRiskCalcul
 
 ## Stack
 
-![Laravel](https://img.shields.io/badge/Laravel_12-FF2D20?logo=laravel&logoColor=white)
-![Livewire](https://img.shields.io/badge/Livewire_3-FB70A9?logo=livewire&logoColor=white)
+![Laravel](https://img.shields.io/badge/Laravel_13-FF2D20?logo=laravel&logoColor=white)
+![Livewire](https://img.shields.io/badge/Livewire_4-FB70A9?logo=livewire&logoColor=white)
 ![Tailwind](https://img.shields.io/badge/Tailwind_CSS-06B6D4?logo=tailwindcss&logoColor=white)
 ![Vite](https://img.shields.io/badge/Vite-646CFF?logo=vite&logoColor=white)
 ![MySQL](https://img.shields.io/badge/MySQL_8-4479A1?logo=mysql&logoColor=white)
 ![Redis](https://img.shields.io/badge/Redis_7-DC382D?logo=redis&logoColor=white)
-![Horizon](https://img.shields.io/badge/Laravel_Horizon-FF2D20?logo=laravel&logoColor=white)
-![Reverb](https://img.shields.io/badge/Laravel_Reverb-FF2D20?logo=laravel&logoColor=white)
-![Octane](https://img.shields.io/badge/Octane_+_FrankenPHP-FF2D20?logo=laravel&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker_multi--stage-2496ED?logo=docker&logoColor=white)
 ![Groq](https://img.shields.io/badge/Groq_API-F55036)
 ![OpenRouter](https://img.shields.io/badge/OpenRouter-6467F2)
@@ -141,7 +138,7 @@ docker compose up -d --build
 ```
 
 O container `app` roda as migrations no boot (`RUN_MIGRATIONS=true`).
-Serviços: `app` (:8000), `mysql`, `redis`, `horizon`, `reverb`.
+Serviços: `app` (:8000), `worker` (fila), `scheduler` (score de evasão a cada 6h), `mysql`, `redis`. Horizon/Reverb não são dependências instaladas.
 
 - App: http://localhost:8000
 - Health: http://localhost:8000/api/health
@@ -149,9 +146,16 @@ Serviços: `app` (:8000), `mysql`, `redis`, `horizon`, `reverb`.
 Testes:
 
 ```bash
-docker compose exec app php artisan test
-# Tests: 84 passed (329 assertions)
+# Atalho rápido (SQLite; testes de concorrência ficam skipped)
+php artisan test
+
+# Prova oficial (MySQL 8, inclui concorrência multi-processo)
+docker compose -f docker-compose.test.yml up -d
+php artisan test -c phpunit.mysql.xml
 ```
+
+Operação (backup/restore, checklist de produção, custódia da APP_KEY):
+ver [`docs/OPERACAO.md`](docs/OPERACAO.md).
 
 ## Variáveis de ambiente
 

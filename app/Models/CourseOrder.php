@@ -28,8 +28,22 @@ class CourseOrder extends Model
         'instructor_net_cents', 'currency', 'payment_provider',
         'mp_preference_id', 'mp_payment_id', 'payment_method',
         'external_reference', 'paid_at', 'refunded_at', 'payout_status',
-        'payout_paid_at', 'payout_reference', 'metadata',
+        'payout_paid_at', 'payout_reference', 'metadata', 'pending_key',
     ];
+
+    /**
+     * Fase 13 — `pending_key` é a trava de unicidade do pedido pendente:
+     * "buyer:course" enquanto pendente, nulo em qualquer outro estado.
+     * Mantida aqui pra nenhum caminho de escrita esquecer de limpar.
+     */
+    protected static function booted(): void
+    {
+        static::saving(function (CourseOrder $order) {
+            $order->pending_key = $order->status === self::STATUS_PENDING
+                ? $order->buyer_id.':'.$order->course_id
+                : null;
+        });
+    }
 
     protected function casts(): array
     {

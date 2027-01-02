@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Fase 13 — prova oficial em MySQL 8 (InnoDB), o banco de produção.
+  O phpunit.xml (SQLite) continua como atalho rápido local; esta config
+  roda a suíte inteira, incluindo os testes multi-processo de
+  concorrência, contra um MySQL descartável:
+
+    docker compose -f docker-compose.test.yml up -d
+    php artisan test -c phpunit.mysql.xml
+
+  Variáveis DB_* podem ser sobrescritas pelo ambiente (CI usa as suas).
+-->
+<phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:noNamespaceSchemaLocation="vendor/phpunit/phpunit/phpunit.xsd"
+         bootstrap="vendor/autoload.php"
+         colors="true"
+>
+    <testsuites>
+        <testsuite name="Unit">
+            <directory>tests/Unit</directory>
+        </testsuite>
+        <testsuite name="Feature">
+            <directory>tests/Feature</directory>
+        </testsuite>
+    </testsuites>
+    <source>
+        <include>
+            <directory>app</directory>
+        </include>
+    </source>
+    <php>
+        <env name="APP_ENV" value="testing"/>
+        <env name="APP_MAINTENANCE_DRIVER" value="file"/>
+        <env name="BCRYPT_ROUNDS" value="4"/>
+        <env name="BROADCAST_CONNECTION" value="null"/>
+        <env name="CACHE_STORE" value="array"/>
+        <env name="DB_CONNECTION" value="mysql"/>
+        <env name="DB_HOST" value="127.0.0.1"/>
+        <env name="DB_PORT" value="3307"/>
+        <env name="DB_DATABASE" value="alvora_testing"/>
+        <env name="DB_USERNAME" value="alvora"/>
+        <env name="DB_PASSWORD" value="alvora_testing"/>
+        <env name="MAIL_MAILER" value="array"/>
+        <env name="QUEUE_CONNECTION" value="sync"/>
+        <env name="SESSION_DRIVER" value="array"/>
+        <env name="PULSE_ENABLED" value="false"/>
+        <env name="TELESCOPE_ENABLED" value="false"/>
+        <env name="NIGHTWATCH_ENABLED" value="false"/>
+        <env name="MERCADO_PAGO_WEBHOOK_SECRET" value="test-webhook-secret"/>
+    </php>
+</phpunit>

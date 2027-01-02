@@ -11,6 +11,7 @@ use App\Models\QuizAttempt;
 use App\Models\RiskScore;
 use App\Models\User;
 use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 
@@ -218,7 +219,21 @@ class EvasionInterventionService
         return $intervention->fresh();
     }
 
-    /** E-mail só com opt-in, no máximo 1 por semana por matrícula. */
+    /** Ponto público de entrega de e-mail (job, testes de concorrência). */
+    public function deliverEmail(AiIntervention $intervention): void
+    {
+        $this->deliverEmailIfOptedIn($intervention);
+    }
+
+    /**
+     * E-mail só com opt-in, no máximo 1 por semana por matrícula.
+     *
+     * Fase 13: o marcador `email_sent_at` é reivindicado atomicamente
+     * ANTES do envio (mesmo padrão do certificado), sob trava na matrícula
+     * pra janela semanal valer também entre intervenções diferentes.
+     * Entregas simultâneas mandam um e-mail só; se o envio falhar, o
+     * marcador é liberado pra uma próxima tentativa poder enviar.
+     */
     protected function deliverEmailIfOptedIn(AiIntervention $intervention): void
     {
         $user = $intervention->user;
@@ -229,20 +244,39 @@ class EvasionInterventionService
             return;
         }
 
-        $recentEmail = AiIntervention::withoutGlobalScopes()
-            ->where('enrollment_id', $intervention->enrollment_id)
-            ->where('id', '!=', $intervention->id)
-            ->whereNotNull('email_sent_at')
-            ->where('email_sent_at', '>=', now()->subDays(7))
-            ->exists();
-        if ($recentEmail) {
+        $claimed = DB::transaction(function () use ($intervention) {
+            if ($intervention->enrollment_id) {
+                Enrollment::withoutGlobalScopes()
+                    ->whereKey($intervention->enrollment_id)
+                    ->lockForUpdate()->first();
+            }
+
+            $recentEmail = AiIntervention::withoutGlobalScopes()
+                ->where('enrollment_id', $intervention->enrollment_id)
+                ->where('id', '!=', $intervention->id)
+                ->whereNotNull('email_sent_at')
+                ->where('email_sent_at', '>=', now()->subDays(7))
+                ->exists();
+            if ($recentEmail) {
+                return false;
+            }
+
+            return AiIntervention::withoutGlobalScopes()
+                ->whereKey($intervention->id)
+                ->whereNull('email_sent_at')
+                ->update(['email_sent_at' => now()]) === 1;
+        }, 3);
+
+        if (! $claimed) {
             return;
         }
 
         try {
-            Mail::to($user->email)->send(new InterventionMail($intervention));
-            $intervention->forceFill(['email_sent_at' => now()])->saveQuietly();
+            Mail::to($user->email)->send(new InterventionMail($intervention->fresh()));
         } catch (\Throwable $e) {
+            AiIntervention::withoutGlobalScopes()
+                ->whereKey($intervention->id)
+                ->update(['email_sent_at' => null]);
             Log::warning('Falha ao enviar e-mail de intervenção: ' . $e->getMessage());
         }
     }
