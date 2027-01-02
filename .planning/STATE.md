@@ -22,7 +22,7 @@ progress:
 See: `.planning/PROJECT.md` e `.planning/milestones/v1.0-ROADMAP.md`
 
 **Core value:** Plataforma LMS multi-tenant que atende tanto instrutores independentes (B2C) quanto organizações corporativas (B2B), com combate à evasão via Score Preditivo de Risco e intervenções ativas de IA.
-**Current focus:** Roadmap fechado (13/13). Próximo passo é decisão do Moacir: merge da Fase 13 e, quando quiser, hospedagem — números medidos no summary da Fase 13.
+**Current focus:** Roadmap fechado (13/13) e Ondas 0–1 do pós-roadmap concluídas na branch `pos-roadmap-completar-alvora` (correções rápidas + avaliação/favoritos/cupom B2C; plano e summary em `.planning/phases/pos-roadmap/`). Próximo passo é decisão do Moacir: publicação/merge e, quando quiser, as Ondas 2–6 e a hospedagem por último.
 
 ## Current Position
 
